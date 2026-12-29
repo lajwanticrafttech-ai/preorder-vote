@@ -10,10 +10,8 @@ import { Form, useActionData } from "@remix-run/react";
 export const loader = ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const isEmbedded = url.searchParams.has("shop") || url.searchParams.has("host");
-  const cookie = request.headers.get("Cookie") || "";
-  const isAuthenticated = cookie.includes("pv_session=");
 
-  if (isEmbedded || isAuthenticated) {
+  if (isEmbedded) {
     return redirect("/app/templates");
   }
 
