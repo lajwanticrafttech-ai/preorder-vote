@@ -1,0 +1,284 @@
+{% comment %}
+  Preorder Vote – Home Page / Section App Block
+  Appears under "Add section -> Apps" in the Shopify Theme Editor.
+  - Leave "Campaign ID" blank to display ALL published campaigns from the database.
+  - Fill "Campaign ID" to display only that specific campaign (with optional overrides).
+{% endcomment %}
+
+<div
+  id="pv-section-{{ block.id }}"
+  data-app-url="{{ block.settings.app_backend_url | escape }}"
+  data-campaign-id="{{ block.settings.campaign_id | escape }}"
+  data-override-name="{{ block.settings.product_name | escape }}"
+  data-override-image="{{ block.settings.image_url | escape }}"
+  style="max-width: 1120px; margin: 24px auto; padding: 0 16px; font-family: inherit;"
+></div>
+
+<script>
+  (function () {
+    const root = document.getElementById("pv-section-{{ block.id }}");
+    if (!root) return;
+
+    const appUrl = (root.dataset.appUrl || "").replace(/\/$/, "");
+    const campaignId = (root.dataset.campaignId || "").trim();
+    const overrideName = (root.dataset.overrideName || "").trim();
+    const overrideImage = (root.dataset.overrideImage || "").trim();
+
+    if (!appUrl) {
+      console.info("[Preorder Vote] 'App Backend URL' is blank; using App Proxy fallback /apps/preorder-vote/campaigns");
+    }
+
+    function createCampaignCard(c, idx) {
+      const id = c.id;
+      const isSingleOverride = Boolean(campaignId);
+      const title = (isSingleOverride && overrideName) ? overrideName : c.productTitle;
+      const img = (isSingleOverride && overrideImage) ? overrideImage : c.imageUrl;
+      const moq = c.moqGoal || 150;
+      const subtitle =
+        c.description ||
+        `Target MOQ: ${moq} units. Vote for your size to help us greenlight production.`;
+      const countdown = c.endDate ? `Ends ${c.endDate}` : "Voting Live";
+      const sizes = Array.isArray(c.sizes) && c.sizes.length ? c.sizes : ["S", "M", "L", "XL"];
+      const colors = Array.isArray(c.colors) && c.colors.length ? c.colors : ["Black", "Olive", "Sand"];
+      const collectEmail = Boolean(c.collectEmail);
+      const lockKey = `pv_section_voted_${id}`;
+      const uid = `{{ block.id }}-${idx}`;
+
+      let selectedSize = sizes[0];
+      let selectedColor = colors[0];
+
+      const card = document.createElement("div");
+      card.style.cssText =
+        "background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.06);display:flex;flex-direction:column;";
+
+      card.innerHTML = `
+        <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:14px;">
+          ${img ? `<img src="${img}" alt="${title}" style="width:88px;height:88px;border-radius:10px;object-fit:cover;border:1px solid #e5e7eb;flex-shrink:0;display:block;" />` : ""}
+          <div style="flex:1;min-width:180px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <span style="font-size:11px;font-weight:700;color:#16a34a;letter-spacing:0.04em;">PREORDER CONCEPT</span>
+              <span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#f3f4f6;color:#374151;">${countdown}</span>
+            </div>
+            <div style="font-size:18px;font-weight:700;color:#111827;margin-bottom:4px;">${title}</div>
+            <div style="font-size:13px;color:#4b5563;">${subtitle}</div>
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px;">Select Size</div>
+          <div id="pv-sec-sizes-${uid}" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div style="font-size:12px;font-weight:600;color:#374151;margin-bottom:6px;">Select Color</div>
+          <div id="pv-sec-colors-${uid}" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+        </div>
+
+        <div style="margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;">
+          ${collectEmail ? `<input id="pv-sec-email-${uid}" type="email" placeholder="Enter your email for launch alert" style="flex:1;min-width:160px;padding:10px 12px;border-radius:8px;border:1px solid #d1d5db;font-size:13px;" />` : ""}
+          <button id="pv-sec-submit-${uid}" type="button" style="padding:10px 18px;border-radius:8px;border:none;background:#16a34a;color:#ffffff;font-size:13px;font-weight:600;cursor:pointer;">
+            Submit Free Vote
+          </button>
+        </div>
+        <div id="pv-sec-msg-${uid}" style="margin-top:10px;font-size:12px;color:#166534;"></div>
+        <div id="pv-sec-results-${uid}" style="margin-top:12px;"></div>
+      `;
+
+      const sizesEl = card.querySelector(`#pv-sec-sizes-${uid}`);
+      sizes.forEach((s) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = s;
+        btn.style.cssText = `padding:6px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid ${s === selectedSize ? "#16a34a" : "#d1d5db"};background:${s === selectedSize ? "#16a34a" : "#ffffff"};color:${s === selectedSize ? "#ffffff" : "#374151"};`;
+        btn.onclick = () => {
+          selectedSize = s;
+          Array.from(sizesEl.children).forEach((child) => {
+            const active = child.textContent === s;
+            child.style.background = active ? "#16a34a" : "#ffffff";
+            child.style.color = active ? "#ffffff" : "#374151";
+            child.style.borderColor = active ? "#16a34a" : "#d1d5db";
+          });
+        };
+        sizesEl.appendChild(btn);
+      });
+
+      const colorsEl = card.querySelector(`#pv-sec-colors-${uid}`);
+      colors.forEach((col) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = col;
+        btn.style.cssText = `padding:6px 14px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid ${col === selectedColor ? "#16a34a" : "#d1d5db"};background:${col === selectedColor ? "#16a34a" : "#ffffff"};color:${col === selectedColor ? "#ffffff" : "#374151"};`;
+        btn.onclick = () => {
+          selectedColor = col;
+          Array.from(colorsEl.children).forEach((child) => {
+            const active = child.textContent === col;
+            child.style.background = active ? "#16a34a" : "#ffffff";
+            child.style.color = active ? "#ffffff" : "#374151";
+            child.style.borderColor = active ? "#16a34a" : "#d1d5db";
+          });
+        };
+        colorsEl.appendChild(btn);
+      });
+
+      const submitBtn = card.querySelector(`#pv-sec-submit-${uid}`);
+      const msgEl = card.querySelector(`#pv-sec-msg-${uid}`);
+      const resultsEl = card.querySelector(`#pv-sec-results-${uid}`);
+
+      function renderResults(r) {
+        const pct = Math.min(100, Math.round((r.totalVotes / (r.moqGoal || 1)) * 100));
+        const sizeTotal = (r.sizeVotes || []).reduce((a, b) => a + b.votes, 0) || 1;
+        const colorTotal = (r.colorVotes || []).reduce((a, b) => a + b.votes, 0) || 1;
+        const sizeSummary = (r.sizeVotes || [])
+          .map((v) => `${v.label}: ${Math.round((v.votes / sizeTotal) * 100)}%`)
+          .join(" • ");
+        const colorSummary = (r.colorVotes || [])
+          .map((v) => `${v.label}: ${Math.round((v.votes / colorTotal) * 100)}%`)
+          .join(" • ");
+
+        resultsEl.innerHTML = `
+          <div style="padding:12px;border-radius:8px;background:#f9fafb;border:1px solid #e5e7eb;font-size:12px;color:#111827;">
+            <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px;">
+              <span>MOQ Goal Progress</span>
+              <span>${r.totalVotes} / ${r.moqGoal} (${pct}%)</span>
+            </div>
+            <div style="height:6px;border-radius:999px;background:#e5e7eb;overflow:hidden;margin-bottom:8px;">
+              <div style="width:${pct}%;height:100%;background:#16a34a;border-radius:999px;"></div>
+            </div>
+            ${sizeSummary ? `<div style="color:#4b5563;margin-bottom:4px;"><strong>Sizes:</strong> ${sizeSummary}</div>` : ""}
+            ${colorSummary ? `<div style="color:#4b5563;"><strong>Colors:</strong> ${colorSummary}</div>` : ""}
+          </div>
+        `;
+      }
+
+      try {
+        const saved = localStorage.getItem(lockKey);
+        if (saved) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Vote Submitted ✓";
+          renderResults(JSON.parse(saved));
+        }
+      } catch {}
+
+      submitBtn.onclick = () => {
+        const emailEl = card.querySelector(`#pv-sec-email-${uid}`);
+        const email = emailEl ? emailEl.value : "";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Submitting...";
+        fetch(`${appUrl}/api/storefront/vote`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            campaignId: id,
+            size: selectedSize,
+            color: selectedColor,
+            email,
+          }),
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            if (!res.ok) {
+              msgEl.textContent = res.error || "Could not submit vote.";
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Submit Free Vote";
+              return;
+            }
+            submitBtn.textContent = "Vote Submitted ✓";
+            msgEl.textContent = "Thank you! Live demand results unlocked:";
+            try {
+              localStorage.setItem(lockKey, JSON.stringify(res.results));
+            } catch {}
+            renderResults(res.results);
+          })
+          .catch((err) => {
+            console.error("[Preorder Vote] Vote submission error:", err);
+            msgEl.textContent = "Network error submitting vote.";
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit Free Vote";
+          });
+      };
+
+      return card;
+    }
+
+    function renderStatus(message, isError) {
+      root.innerHTML = `
+        <div style="padding:16px;border-radius:10px;border:1px solid ${isError ? "#FCA5A5" : "#E5E7EB"};background:${isError ? "#FEF2F2" : "#F9FAFB"};color:${isError ? "#991B1B" : "#374151"};font-size:13px;">
+          <strong>Preorder Vote:</strong> ${message}
+        </div>
+      `;
+    }
+
+    function renderGrid(list) {
+      root.innerHTML = "";
+      if (!list || list.length === 0) {
+        renderStatus("No published campaigns found. Publish a campaign in the Preorder Vote admin to display it here.", false);
+        return;
+      }
+      const grid = document.createElement("div");
+      grid.style.cssText =
+        "display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;";
+      list.forEach((c, idx) => grid.appendChild(createCampaignCard(c, idx)));
+      root.appendChild(grid);
+    }
+
+    const baseEndpoint = appUrl ? `${appUrl}/api/campaign` : "/apps/preorder-vote/campaigns";
+    const url = campaignId
+      ? `${baseEndpoint}?id=${encodeURIComponent(campaignId)}`
+      : baseEndpoint;
+
+    fetch(url)
+      .then(async (r) => {
+        if (!r.ok) {
+          const body = await r.text().catch(() => "");
+          console.error("[Preorder Vote] Fetch failed:", { url, status: r.status, body });
+          throw new Error(`HTTP ${r.status} from ${url}`);
+        }
+        return r.json();
+      })
+      .then((data) => {
+        if (data && Array.isArray(data.campaigns)) {
+          renderGrid(data.campaigns);
+        } else if (data && data.campaign) {
+          renderGrid([data.campaign]);
+        } else {
+          renderGrid([]);
+        }
+      })
+      .catch((err) => {
+        console.error("[Preorder Vote] Failed to load campaigns:", err);
+        renderStatus(`Unable to load campaigns (${err.message}). Set 'App Backend URL' in Theme Editor to your active tunnel URL.`, true);
+      });
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Preorder Vote Section",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "campaign_id",
+      "label": "Campaign ID (Optional)",
+      "info": "Leave blank to show all published campaigns automatically."
+    },
+    {
+      "type": "text",
+      "id": "product_name",
+      "label": "Product Name Override (Optional)",
+      "info": "Only applies when a specific Campaign ID is entered."
+    },
+    {
+      "type": "text",
+      "id": "image_url",
+      "label": "Product Image URL Override (Optional)",
+      "info": "Only applies when a specific Campaign ID is entered."
+    },
+    {
+      "type": "text",
+      "id": "app_backend_url",
+      "label": "App Backend URL"
+    }
+  ]
+}
+{% endschema %}

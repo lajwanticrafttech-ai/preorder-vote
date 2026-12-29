@@ -1,0 +1,10 @@
+node_modules/
+build/
+.shopify/
+.env
+.env.*
+!.env.example
+*.db-journal
+.DS_Store
+.data/
+prisma/dev.db

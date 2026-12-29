@@ -1,0 +1,325 @@
+{% comment %}
+  Preorder Vote – Product Page & Featured Product App Block
+  - Renders immediately by default (uses backend API if App Backend URL is set, or localStorage fallback).
+  - Hides ONLY the native Add to Cart button (button[name="add"], .product-form__submit).
+  - Keeps the native "Buy it now" button (.shopify-payment-button) visible.
+  - Places the Dawn-styled outline "Vote for this Drop" button right above "Buy it now".
+  - Hides live MOQ progress, leading badges, and size/color percentages until after the user votes.
+{% endcomment %}
+
+<div
+  id="preorder-vote-root-{{ block.id }}"
+  data-product-id="{{ product.id }}"
+  data-product-handle="{{ product.handle }}"
+  data-product-title="{{ product.title | escape }}"
+  data-product-image="{% if product.featured_image %}{{ product.featured_image | image_url: width: 400 }}{% endif %}"
+  data-app-url="{{ block.settings.app_url | escape }}"
+  style="margin: 12px 0; font-family: inherit;"
+></div>
+
+<script>
+  (function () {
+    const root = document.getElementById("preorder-vote-root-{{ block.id }}");
+    if (!root) return;
+
+    const appUrl = (root.dataset.appUrl || "").replace(/\/$/, "");
+    const productId = root.dataset.productId || "default";
+    const handle = root.dataset.productHandle || "default-product";
+    const productTitle = root.dataset.productTitle || "This Drop";
+    const liquidProductImage = root.dataset.productImage || "";
+    const storageKey = `pv_votes_${productId}_${handle}`;
+    const PLACEHOLDER_IMG = "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=400&q=80";
+
+    function resolveImageUrl(c) {
+      const candidate =
+        (c && (c.productImage || c.imageUrl || c.image || c.featuredImage)) ||
+        liquidProductImage ||
+        "";
+      if (/^(https?:\/\/|data:image\/)/i.test(candidate.trim())) {
+        return candidate.trim();
+      }
+      return PLACEHOLDER_IMG;
+    }
+
+    // Hide ONLY Add to Cart; keep .shopify-payment-button (Buy it now) visible
+    if (!document.getElementById("preorder-vote-hide-atc")) {
+      const style = document.createElement("style");
+      style.id = "preorder-vote-hide-atc";
+      style.textContent = `
+        form[action*="/cart/add"] button[name="add"],
+        .product-form__submit {
+          display: none !important;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    function getLocalState() {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      return {
+        voted: false,
+        totalVotes: 142,
+        moqGoal: 200,
+        sizes: { S: 24, M: 58, L: 42, XL: 18 },
+        colors: { Black: 77, Olive: 40, Sand: 25 },
+      };
+    }
+
+    function saveLocalState(state) {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(state));
+      } catch {}
+    }
+
+    function getLeadingKey(map) {
+      let bestKey = "";
+      let bestVal = -1;
+      Object.entries(map || {}).forEach(([k, v]) => {
+        if (v > bestVal) {
+          bestVal = v;
+          bestKey = k;
+        }
+      });
+      return bestKey;
+    }
+
+    function renderWidget(campaign) {
+      const sizes = (campaign && campaign.sizes) || ["S", "M", "L", "XL"];
+      const colors = (campaign && campaign.colors) || ["Black", "Olive", "Sand"];
+      const displayTitle = (campaign && campaign.productTitle) || productTitle;
+      const displayMoq = (campaign && campaign.moqGoal) || 200;
+      const displayImg = resolveImageUrl(campaign);
+      let selectedSize = sizes[0];
+      let selectedColor = colors[0];
+
+      // Position right above .shopify-payment-button if present on the page
+      const buyNowBtn = document.querySelector(".shopify-payment-button");
+      if (buyNowBtn && buyNowBtn.parentNode) {
+        buyNowBtn.parentNode.insertBefore(root, buyNowBtn);
+      }
+
+      root.innerHTML = `
+        <div style="margin-bottom: 12px;">
+          <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:16px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #F3F4F6;margin-bottom:14px;padding-bottom:10px;">
+              <span style="width:8px;height:8px;border-radius:999px;background:#14A85B;flex-shrink:0;"></span>
+              <span style="font-size:13px;font-weight:600;color:#111827;">Preorder Voting &bull; Help us Greenlight This Run</span>
+            </div>
+
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
+              <img src="${displayImg}" alt="${displayTitle}" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}'" style="width:64px;height:64px;border-radius:8px;object-fit:cover;border:1px solid #E5E7EB;flex-shrink:0;display:block;" />
+              <div style="min-width:0;">
+                <div style="font-size:15px;font-weight:700;color:#111827;line-height:1.25;">${displayTitle}</div>
+                <div style="font-size:12px;color:#6B7280;margin-top:2px;">Target MOQ: ${displayMoq} units &bull; Vote to unlock live demand</div>
+              </div>
+            </div>
+
+            <div style="font-size:12px;font-weight:500;color:#4B5563;margin-bottom:8px;">Select Size</div>
+            <div id="pv-sizes-{{ block.id }}" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;"></div>
+
+            <div style="font-size:12px;font-weight:500;color:#4B5563;margin-bottom:8px;">Select Color</div>
+            <div id="pv-colors-{{ block.id }}" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
+
+            <div id="pv-summary-{{ block.id }}" style="margin-top:14px;"></div>
+          </div>
+
+          <button
+            id="pv-vote-btn-{{ block.id }}"
+            type="button"
+            style="width:100%;min-height:44px;padding:10px 20px;border:1px solid #121212;border-radius:8px;background:transparent;color:#121212;font-size:15px;font-weight:500;letter-spacing:0.04rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s ease;"
+          >
+            Vote for this Drop
+          </button>
+          <div id="pv-confirmed-{{ block.id }}" style="display:none;"></div>
+        </div>
+      `;
+
+      const sizesEl = document.getElementById("pv-sizes-{{ block.id }}");
+      const colorsEl = document.getElementById("pv-colors-{{ block.id }}");
+      const summaryEl = document.getElementById("pv-summary-{{ block.id }}");
+      const voteBtn = document.getElementById("pv-vote-btn-{{ block.id }}");
+      const confirmedEl = document.getElementById("pv-confirmed-{{ block.id }}");
+
+      function renderOptions(revealed, sizeMap, colorMap) {
+        const leadingSize = revealed ? getLeadingKey(sizeMap) : "";
+        const leadingColor = revealed ? getLeadingKey(colorMap) : "";
+        const sizeTotal = Object.values(sizeMap || {}).reduce((a, b) => a + b, 0) || 1;
+        const colorTotal = Object.values(colorMap || {}).reduce((a, b) => a + b, 0) || 1;
+
+        sizesEl.innerHTML = "";
+        sizes.forEach((s) => {
+          const active = s === selectedSize;
+          const isLeading = revealed && s === leadingSize;
+          const pct = revealed ? Math.round(((sizeMap[s] || 0) / sizeTotal) * 100) : 0;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const highlighted = active || isLeading;
+          btn.style.cssText = `
+            position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+            min-height:54px;padding:6px 8px;border-radius:8px;cursor:pointer;overflow:visible;
+            border:${highlighted ? "1.5px solid #138A50" : "1px solid #E5E7EB"};
+            background:${highlighted ? "#E3F5EC" : "#FFFFFF"};
+            color:${highlighted ? "#0D3B2E" : "#111827"};
+          `;
+          btn.innerHTML = `
+            ${isLeading ? `<span style="position:absolute;top:-8px;right:8px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:999px;background:#14A85B;color:#FFFFFF;text-transform:uppercase;z-index:2;line-height:1.2;">LEADING</span>` : ""}
+            ${active ? `<span style="position:absolute;top:4px;right:6px;font-size:10px;font-weight:700;color:#138A50;line-height:1;">✓</span>` : ""}
+            <span style="font-size:13px;font-weight:700;line-height:1.1;">${s}</span>
+            ${revealed ? `<span style="font-size:12px;font-weight:500;color:${highlighted ? "#0D3B2E" : "#6B7280"};line-height:1.1;">${pct}%</span>` : ""}
+          `;
+          btn.onclick = () => {
+            selectedSize = s;
+            renderOptions(revealed, sizeMap, colorMap);
+          };
+          sizesEl.appendChild(btn);
+        });
+
+        colorsEl.innerHTML = "";
+        colors.forEach((c) => {
+          const active = c === selectedColor;
+          const isLeading = revealed && c === leadingColor;
+          const pct = revealed ? Math.round(((colorMap[c] || 0) / colorTotal) * 100) : 0;
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const highlighted = active || isLeading;
+          btn.style.cssText = `
+            position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+            min-height:54px;padding:6px 8px;border-radius:8px;cursor:pointer;overflow:visible;
+            border:${highlighted ? "1.5px solid #138A50" : "1px solid #E5E7EB"};
+            background:${highlighted ? "#E3F5EC" : "#FFFFFF"};
+            color:${highlighted ? "#0D3B2E" : "#111827"};
+          `;
+          btn.innerHTML = `
+            ${isLeading ? `<span style="position:absolute;top:-8px;right:8px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:999px;background:#14A85B;color:#FFFFFF;text-transform:uppercase;z-index:2;line-height:1.2;">LEADING</span>` : ""}
+            ${active ? `<span style="position:absolute;top:4px;right:6px;font-size:10px;font-weight:700;color:#138A50;line-height:1;">✓</span>` : ""}
+            <span style="font-size:13px;font-weight:700;line-height:1.1;">${c}</span>
+            ${revealed ? `<span style="font-size:12px;font-weight:500;color:${highlighted ? "#0D3B2E" : "#6B7280"};line-height:1.1;">${pct}%</span>` : ""}
+          `;
+          btn.onclick = () => {
+            selectedColor = c;
+            renderOptions(revealed, sizeMap, colorMap);
+          };
+          colorsEl.appendChild(btn);
+        });
+      }
+
+      function showResults(totalVotes, moqGoal, sizeMap, colorMap) {
+        const moqPct = Math.min(100, Math.round((totalVotes / (moqGoal || 1)) * 100));
+        const leadColor = getLeadingKey(colorMap) || selectedColor;
+        const leadSize = getLeadingKey(sizeMap) || selectedSize;
+
+        summaryEl.innerHTML = `
+          <div style="font-size:12px;color:#111827;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600;margin-bottom:6px;">
+              <span>Total votes: ${totalVotes} &bull; Leading: ${leadColor} / ${leadSize}</span>
+              <span style="color:#4B5563;font-weight:500;">${moqPct}% towards MOQ goal (${totalVotes}/${moqGoal} votes)</span>
+            </div>
+            <div style="height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden;">
+              <div style="width:${moqPct}%;height:100%;background:#14A85B;border-radius:999px;transition:width 0.4s ease;"></div>
+            </div>
+          </div>
+        `;
+        voteBtn.style.display = "none";
+        confirmedEl.style.display = "block";
+        confirmedEl.innerHTML = `
+          <div style="background:#E3F5EC;border:1px solid #A7F3D0;color:#138A50;border-radius:8px;padding:12px 14px;">
+            <div style="font-size:13px;font-weight:700;margin-bottom:2px;">✓ Vote Recorded &bull; Thank you for your feedback!</div>
+            <div style="font-size:12px;font-weight:400;">We will notify you if this batch goes into production.</div>
+          </div>
+        `;
+        renderOptions(true, sizeMap, colorMap);
+      }
+
+      const local = getLocalState();
+      if (local.voted) {
+        voteBtn.textContent = "Vote Recorded";
+        showResults(local.totalVotes, local.moqGoal, local.sizes, local.colors);
+      } else {
+        renderOptions(false, local.sizes, local.colors);
+      }
+
+      voteBtn.onclick = () => {
+        if (campaign && campaign.id && appUrl) {
+          voteBtn.disabled = true;
+          voteBtn.textContent = "Submitting...";
+          fetch(`${appUrl}/api/storefront/vote`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              campaignId: campaign.id,
+              size: selectedSize,
+              color: selectedColor,
+            }),
+          })
+            .then((r) => r.json())
+            .then((res) => {
+              if (res.ok && res.results) {
+                voteBtn.textContent = "Vote Recorded";
+                const sMap = {};
+                (res.results.sizeVotes || []).forEach((v) => (sMap[v.label] = v.votes));
+                const cMap = {};
+                (res.results.colorVotes || []).forEach((v) => (cMap[v.label] = v.votes));
+                showResults(res.results.totalVotes, res.results.moqGoal, sMap, cMap);
+                return;
+              }
+              throw new Error("Fallback");
+            })
+            .catch(() => {
+              const st = getLocalState();
+              if (!st.voted) {
+                st.voted = true;
+                st.totalVotes += 1;
+                st.sizes[selectedSize] = (st.sizes[selectedSize] || 0) + 1;
+                st.colors[selectedColor] = (st.colors[selectedColor] || 0) + 1;
+                saveLocalState(st);
+              }
+              voteBtn.disabled = false;
+              voteBtn.textContent = "Vote Recorded";
+              showResults(st.totalVotes, st.moqGoal, st.sizes, st.colors);
+            });
+          return;
+        }
+
+        const st = getLocalState();
+        if (!st.voted) {
+          st.voted = true;
+          st.totalVotes += 1;
+          st.sizes[selectedSize] = (st.sizes[selectedSize] || 0) + 1;
+          st.colors[selectedColor] = (st.colors[selectedColor] || 0) + 1;
+          saveLocalState(st);
+        }
+        voteBtn.textContent = "Vote Recorded";
+        showResults(st.totalVotes, st.moqGoal, st.sizes, st.colors);
+      };
+    }
+
+    if (appUrl) {
+      fetch(`${appUrl}/api/storefront/campaign?productId=${encodeURIComponent(productId)}&handle=${encodeURIComponent(handle)}`)
+        .then((r) => r.json())
+        .then((data) => renderWidget(data && data.campaign ? data.campaign : null))
+        .catch(() => renderWidget(null));
+    } else {
+      renderWidget(null);
+    }
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Preorder Vote",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "app_url",
+      "label": "App Backend URL (Optional)",
+      "info": "Leave blank to use localStorage, or paste your app URL for live backend sync."
+    }
+  ]
+}
+{% endschema %}

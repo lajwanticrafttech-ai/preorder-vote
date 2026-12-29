@@ -1,0 +1,468 @@
+import React, { useState, useMemo, useEffect } from "react";
+import { json, redirect, type ActionFunctionArgs } from "@remix-run/node";
+import { useLoaderData, useNavigate, useParams, useSubmit } from "@remix-run/react";
+import {
+  createCampaign,
+  listCampaigns,
+  updateCampaign,
+  updateCampaignLifecycle,
+} from "~/server/campaigns.server";
+import {
+  Page,
+  Layout,
+  Card,
+  Badge,
+  Button,
+  Text,
+  BlockStack,
+  InlineStack,
+  Banner,
+  Modal,
+  List,
+  Divider,
+  TextField,
+  Select,
+} from "@shopify/polaris";
+
+export const loader = async () => {
+  const campaigns = await listCampaigns();
+  return json({ campaigns });
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const formData = await request.formData();
+  const campaignId = String(formData.get("campaignId") || "");
+  const productTitle = String(formData.get("productTitle") || "New Product");
+  const imageUrl = String(formData.get("imageUrl") || "");
+  const description = String(formData.get("description") || "");
+  const templateKey = String(
+    formData.get("templateKey") || "minimalist-free-vote"
+  ) as import("~/config/templates.config").PreviewComponentKey;
+  const templateName = String(
+    formData.get("templateName") || "Minimalist Free Vote Poll"
+  );
+  const moqMatch = description.match(/\d+/);
+  const moqGoal = moqMatch ? Number(moqMatch[0]) : 150;
+
+  if (campaignId) {
+    await updateCampaign(campaignId, {
+      productTitle,
+      moqGoal,
+    });
+    await updateCampaignLifecycle(campaignId, {
+      isPublished: true,
+      status: "Voting Live",
+    });
+  } else {
+    const slug = productTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    await createCampaign({
+      productId: String(Date.now()),
+      productTitle,
+      productHandle: slug || "upcoming-product",
+      imageUrl,
+      description,
+      templateKey,
+      templateName,
+      status: "Voting Live",
+      isPublished: true,
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      moqGoal,
+      collectEmail: true,
+      sizes: ["S", "M", "L", "XL"],
+      colors: ["Black", "Olive", "Sand"],
+    });
+  }
+
+  return redirect("/app/campaigns");
+};
+import { getTemplateById, type MockVoteStats } from "~/config/templates.config";
+import { PLAN_LABELS, useMockPlan } from "~/context/MockPlanContext";
+import { TemplatePreviewRenderer } from "~/components/templates/TemplatePreviewRenderer";
+
+export default function TemplateDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const submit = useSubmit();
+  const { campaigns } = useLoaderData<typeof loader>();
+  const { isTemplateUnlocked } = useMockPlan();
+
+  const template = getTemplateById(id);
+  const [selectedCampaignId, setSelectedCampaignId] = useState("");
+
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [hasVoted, setHasVoted] = useState(false);
+  const [selectedSize, setSelectedSize] = useState("M");
+  const [selectedColor, setSelectedColor] = useState("Black");
+  const [email, setEmail] = useState("");
+  const [depositAmount, setDepositAmount] = useState<0 | 5 | 10>(0);
+  const [productImage, setProductImage] = useState(
+    template?.defaultPreview.imageUrl || ""
+  );
+  const [productName, setProductName] = useState(
+    template?.defaultPreview.productName || ""
+  );
+  const [countdownText, setCountdownText] = useState(
+    template?.defaultPreview.countdownText || ""
+  );
+  const [statusBadge, setStatusBadge] = useState(
+    template?.defaultPreview.statusBadge || ""
+  );
+  const [subtitleText, setSubtitleText] = useState(
+    template?.defaultPreview.subtitleText || ""
+  );
+
+  useEffect(() => {
+    if (!template) return;
+    setProductImage(template.defaultPreview.imageUrl);
+    setProductName(template.defaultPreview.productName);
+    setCountdownText(template.defaultPreview.countdownText);
+    setStatusBadge(template.defaultPreview.statusBadge);
+    setSubtitleText(template.defaultPreview.subtitleText);
+    setHasVoted(false);
+    setExtraVotes([]);
+    setEmail("");
+  }, [template]);
+  const [extraVotes, setExtraVotes] = useState<{ size: string; color: string }[]>(
+    []
+  );
+  const [useModalOpen, setUseModalOpen] = useState(false);
+
+  const computedStats: MockVoteStats = useMemo(() => {
+    if (!template) {
+      return { totalVotes: 0, moqGoal: 100, variants: [] };
+    }
+    const base = template.defaultMockVotes;
+    const variants = base.variants.map((v) => {
+      const added = extraVotes.filter(
+        (ev) =>
+          (v.group === "size" && ev.size === v.label) ||
+          (v.group === "color" && ev.color === v.label)
+      ).length;
+      return { ...v, votes: v.votes + added };
+    });
+    return {
+      totalVotes: base.totalVotes + extraVotes.length,
+      moqGoal: base.moqGoal,
+      variants,
+    };
+  }, [template, extraVotes]);
+
+  if (!template) {
+    return (
+      <Page
+        title="Template Not Found"
+        backAction={{
+          content: "Back to Templates",
+          onAction: () => navigate("/app/templates"),
+        }}
+      >
+        <Banner tone="critical" title="Template not found">
+          <p>The requested template does not exist in the registry.</p>
+        </Banner>
+      </Page>
+    );
+  }
+
+  const unlocked = isTemplateUnlocked(template.requiredPlan);
+
+  const handleSubmitVote = () => {
+    setExtraVotes((prev) => [
+      ...prev,
+      { size: selectedSize, color: selectedColor },
+    ]);
+    setHasVoted(true);
+  };
+
+  const handleSaveAndPublish = () => {
+    const fd = new FormData();
+    fd.append("campaignId", selectedCampaignId);
+    fd.append("productTitle", productName || template.name);
+    fd.append("imageUrl", productImage);
+    fd.append("description", subtitleText);
+    fd.append("templateKey", template.previewComponentKey);
+    fd.append("templateName", template.name);
+    submit(fd, { method: "post" });
+  };
+
+  const handleResetPreview = () => {
+    setHasVoted(false);
+    setExtraVotes([]);
+    setEmail("");
+    setProductImage(template.defaultPreview.imageUrl);
+    setProductName(template.defaultPreview.productName);
+    setCountdownText(template.defaultPreview.countdownText);
+    setStatusBadge(template.defaultPreview.statusBadge);
+    setSubtitleText(template.defaultPreview.subtitleText);
+  };
+
+  return (
+    <Page
+      title={template.name}
+      subtitle={template.description}
+      backAction={{
+        content: "Templates Gallery",
+        onAction: () => navigate("/app/templates"),
+      }}
+    >
+      <Layout>
+        <Layout.Section>
+          <Card>
+            <BlockStack gap="400">
+              <BlockStack gap="200">
+                <InlineStack align="space-between" blockAlign="center" wrap gap="200">
+                  <InlineStack gap="200" blockAlign="center">
+                    <Text as="h2" variant="headingMd">
+                      Template Details
+                    </Text>
+                    <Badge
+                      tone={
+                        template.requiredPlan === "free"
+                          ? "success"
+                          : template.requiredPlan === "growth"
+                            ? "info"
+                            : "attention"
+                      }
+                    >
+                      {`${PLAN_LABELS[template.requiredPlan]} Plan`}
+                    </Badge>
+                  </InlineStack>
+
+                  {unlocked ? (
+                    <InlineStack gap="200">
+                      <Button
+                        variant="secondary"
+                        onClick={handleSaveAndPublish}
+                      >
+                        Use This Template
+                      </Button>
+                      <Button
+                        variant="primary"
+                        onClick={handleSaveAndPublish}
+                      >
+                        Save &amp; Publish
+                      </Button>
+                    </InlineStack>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      onClick={() => navigate("/app/pricing")}
+                    >
+                      Upgrade Plan to Unlock
+                    </Button>
+                  )}
+                </InlineStack>
+
+                <Text as="p" variant="bodySm" tone="subdued">
+                  {template.description}
+                </Text>
+              </BlockStack>
+
+              <Divider />
+
+              <InlineStack align="space-between" blockAlign="center" wrap gap="200">
+                <InlineStack gap="200" wrap>
+                  <Button
+                    variant={!hasVoted ? "primary" : "secondary"}
+                    onClick={() => setHasVoted(false)}
+                  >
+                    Before Voting
+                  </Button>
+                  <Button
+                    variant={hasVoted ? "primary" : "secondary"}
+                    onClick={() => setHasVoted(true)}
+                  >
+                    After Voting (Reveal Percentages)
+                  </Button>
+                  <Button variant="tertiary" onClick={handleResetPreview}>
+                    Reset Preview
+                  </Button>
+                </InlineStack>
+
+                <InlineStack gap="200">
+                  <Button
+                    size="slim"
+                    variant={viewport === "desktop" ? "primary" : "secondary"}
+                    onClick={() => setViewport("desktop")}
+                  >
+                    Desktop
+                  </Button>
+                  <Button
+                    size="slim"
+                    variant={viewport === "mobile" ? "primary" : "secondary"}
+                    onClick={() => setViewport("mobile")}
+                  >
+                    Mobile
+                  </Button>
+                </InlineStack>
+              </InlineStack>
+
+              <Select
+                label={`Load Campaign (${campaigns.length} found)`}
+                options={[
+                  { label: "Template Default", value: "" },
+                  ...campaigns.map((c) => ({
+                    label: `${c.productTitle} (MOQ: ${c.moqGoal})`,
+                    value: c.id,
+                  })),
+                ]}
+                value={selectedCampaignId}
+                onChange={(val) => {
+                  setSelectedCampaignId(val);
+                  const found = campaigns.find((c) => c.id === val);
+                  if (found) {
+                    setProductName(found.productTitle);
+                    if (found.imageUrl) setProductImage(found.imageUrl);
+                    setSubtitleText(
+                      `Target MOQ: ${found.moqGoal} units. Cast your vote to unlock live demand.`
+                    );
+                  } else if (template) {
+                    handleResetPreview();
+                  }
+                }}
+              />
+
+              <InlineStack gap="200" blockAlign="end" wrap>
+                <div style={{ flex: 1, minWidth: "220px" }}>
+                  <TextField
+                    label="Product Image URL"
+                    value={productImage}
+                    onChange={setProductImage}
+                    placeholder="https://..."
+                    autoComplete="off"
+                  />
+                </div>
+                <label
+                  style={{
+                    padding: "7px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #d1d5db",
+                    backgroundColor: "#ffffff",
+                    fontSize: "13px",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  Upload Image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        setProductImage(URL.createObjectURL(file));
+                      }
+                    }}
+                  />
+                </label>
+              </InlineStack>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+                  gap: "12px",
+                }}
+              >
+                <TextField
+                  label="Product Name"
+                  value={productName}
+                  onChange={setProductName}
+                  autoComplete="off"
+                />
+                <TextField
+                  label="Countdown / Ends In"
+                  value={countdownText}
+                  onChange={setCountdownText}
+                  autoComplete="off"
+                />
+                <TextField
+                  label="Tag / Status Badge"
+                  value={statusBadge}
+                  onChange={setStatusBadge}
+                  autoComplete="off"
+                />
+                <TextField
+                  label="Target MOQ / Subtitle"
+                  value={subtitleText}
+                  onChange={setSubtitleText}
+                  autoComplete="off"
+                />
+              </div>
+
+              <Divider />
+
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "center",
+                  padding: "16px",
+                  backgroundColor: "#f3f4f6",
+                  borderRadius: "10px",
+                }}
+              >
+                <div
+                  style={{
+                    width: viewport === "mobile" ? "375px" : "100%",
+                    maxWidth: "100%",
+                    transition: "width 0.25s ease",
+                  }}
+                >
+                  <TemplatePreviewRenderer
+                    componentKey={template.previewComponentKey}
+                    hasVoted={hasVoted}
+                    stats={computedStats}
+                    selectedSize={selectedSize}
+                    selectedColor={selectedColor}
+                    email={email}
+                    depositAmount={depositAmount}
+                    productImage={productImage}
+                    productName={productName}
+                    countdownText={countdownText}
+                    statusBadge={statusBadge}
+                    subtitleText={subtitleText}
+                    onSelectSize={setSelectedSize}
+                    onSelectColor={setSelectedColor}
+                    onChangeEmail={setEmail}
+                    onChangeDeposit={setDepositAmount}
+                    onSubmitVote={handleSubmitVote}
+                  />
+                </div>
+              </div>
+            </BlockStack>
+          </Card>
+        </Layout.Section>
+      </Layout>
+
+      <Modal
+        open={useModalOpen}
+        onClose={() => setUseModalOpen(false)}
+        title="Template Ready for Campaign Setup"
+        primaryAction={{
+          content: "Go to Campaigns",
+          onAction: () => {
+            setUseModalOpen(false);
+            navigate("/app/campaigns");
+          },
+        }}
+        secondaryActions={[
+          {
+            content: "Close",
+            onAction: () => setUseModalOpen(false),
+          },
+        ]}
+      >
+        <Modal.Section>
+          <Text as="p" variant="bodyMd">
+            <strong>{template.name}</strong> is unlocked on your current plan
+            and ready to be attached to a storefront product campaign.
+          </Text>
+        </Modal.Section>
+      </Modal>
+    </Page>
+  );
+}

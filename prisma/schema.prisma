@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Shop {
+  id                 String     @id @default(cuid())
+  shopDomain         String     @unique
+  installationStatus String     @default("installed")
+  subscriptionPlan   String     @default("free")
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  campaigns          Campaign[]
+  settings           Setting?
+}
+
+model Campaign {
+  id                    String   @id @default(cuid())
+  shopId                String
+  shop                  Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId             String
+  productTitle          String
+  productHandle         String
+  imageUrl              String   @default("")
+  description           String   @default("")
+  templateKey           String
+  templateName          String
+  status                String   @default("Voting Live")
+  isPublished           Boolean  @default(false)
+  manufacturingDecision String   @default("Pending")
+  startDate             String
+  endDate               String
+  moqGoal               Int      @default(200)
+  collectEmail          Boolean  @default(true)
+  sizesJson             String   @default("[\"S\",\"M\",\"L\",\"XL\"]")
+  colorsJson            String   @default("[\"Black\",\"Olive\",\"Sand\"]")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  votes                 Vote[]
+
+  @@index([shopId])
+  @@index([productId])
+  @@index([productHandle])
+}
+
+model Vote {
+  id            String   @id @default(cuid())
+  campaignId    String
+  campaign      Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  selectedSize  String?
+  selectedColor String?
+  voterEmail    String?
+  emailConsent  Boolean  @default(false)
+  suggestion    String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@unique([campaignId, voterEmail])
+  @@index([campaignId])
+}
+
+model Setting {
+  id                String   @id @default(cuid())
+  shopId            String   @unique
+  shop              Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  themeJson         String   @default("{}")
+  widgetConfigJson  String   @default("{}")
+  votingPrefsJson   String   @default("{}")
+  updatedAt         DateTime @updatedAt
+}

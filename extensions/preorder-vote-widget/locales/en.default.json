@@ -1,0 +1,12 @@
+{
+  "name": "Preorder Vote Widget",
+  "blocks": {
+    "preorder_vote": {
+      "name": "Preorder Vote",
+      "settings": {
+        "app_url": "App Backend URL",
+        "coming_soon_label": "Coming Soon Label"
+      }
+    }
+  }
+}

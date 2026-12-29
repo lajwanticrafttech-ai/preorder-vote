@@ -1,0 +1,6 @@
+name = "Preorder Vote"
+roles = ["frontend", "backend"]
+webhooks_path = "/webhooks"
+
+[commands]
+dev = "npx remix vite:dev --host"

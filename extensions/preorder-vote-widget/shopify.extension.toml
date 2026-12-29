@@ -1,0 +1,7 @@
+api_version = "2025-01"
+
+[[extensions]]
+type = "theme"
+name = "Preorder Vote Widget"
+handle = "preorder-vote-widget"
+uid = "c1115ded-3be9-a9e0-c6fd-3cfe909130c25e0881c5"
