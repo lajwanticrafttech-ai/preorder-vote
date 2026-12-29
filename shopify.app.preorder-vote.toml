@@ -2,7 +2,7 @@
 
 client_id = "57d62966a240cef5174f6a276fe20dd7"
 name = "preorder vote"
-application_url = "https://shopify.dev/apps/default-app-home"
+application_url = "https://preorder-vote.vercel.app"
 embedded = true
 
 [build]
@@ -17,4 +17,4 @@ api_version = "2027-01"
 scopes = ""
 
 [auth]
-redirect_urls = [ "https://shopify.dev/apps/default-app-home/api/auth" ]
+redirect_urls = [ "https://preorder-vote.vercel.app/api/auth" ]
