@@ -24,11 +24,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  return redirect("/app/templates", {
-    headers: {
-      "Set-Cookie": `pv_session=${encodeURIComponent(shop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
-    },
-  });
+  const cleanShop = shop
+    .replace(/^https?:\/\//i, "")
+    .replace(/\.myshopify\.com.*$/i, "")
+    .replace(/\/.*$/, "")
+    .trim();
+
+  return redirect(
+    `https://admin.shopify.com/store/${encodeURIComponent(cleanShop)}/apps/preorder-vote`,
+    {
+      headers: {
+        "Set-Cookie": `pv_session=${encodeURIComponent(shop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+      },
+    }
+  );
 };
 
 export default function LoginPage() {
