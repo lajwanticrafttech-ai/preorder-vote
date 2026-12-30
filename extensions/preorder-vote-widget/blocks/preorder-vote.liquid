@@ -1,18 +1,12 @@
 {% comment %}
-  Preorder Vote – Product Page & Featured Product App Block
-  - Renders immediately by default (uses backend API if App Backend URL is set, or localStorage fallback).
-  - Hides ONLY the native Add to Cart button (button[name="add"], .product-form__submit).
-  - Keeps the native "Buy it now" button (.shopify-payment-button) visible.
-  - Places the Dawn-styled outline "Vote for this Drop" button right above "Buy it now".
-  - Hides live MOQ progress, leading badges, and size/color percentages until after the user votes.
+  Preorder Vote – Product Page & Storefront App Block
+  - Fetches ALL Published • Live campaigns from https://preorder-vote.vercel.app/api/campaigns/active
+  - Renders a separate mint/green card for EACH published campaign with independent per-campaign state.
+  - Hides ONLY the native Add to Cart button when active campaigns are present; keeps "Buy it now" visible.
 {% endcomment %}
 
 <div
   id="preorder-vote-root-{{ block.id }}"
-  data-product-id="{{ product.id }}"
-  data-product-handle="{{ product.handle }}"
-  data-product-title="{{ product.title | escape }}"
-  data-product-image="{% if product.featured_image %}{{ product.featured_image | image_url: width: 400 }}{% endif %}"
   data-shop-domain="{{ shop.permanent_domain | escape }}"
   style="margin: 12px 0; font-family: inherit;"
 ></div>
@@ -23,296 +17,184 @@
     if (!root) return;
 
     const appUrl = "https://preorder-vote.vercel.app";
-    const shopDomain = root.dataset.shopDomain || (window.Shopify && window.Shopify.shop) || "";
-    const productId = root.dataset.productId || "default";
-    const handle = root.dataset.productHandle || "default-product";
-    const productTitle = root.dataset.productTitle || "";
-    const liquidProductImage = root.dataset.productImage || "";
-    const PLACEHOLDER_IMG = "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=400&q=80";
+    const shopDomain =
+      root.dataset.shopDomain || (window.Shopify && window.Shopify.shop) || "";
+    const PLACEHOLDER_IMG =
+      "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=400&q=80";
 
-    function resolveImageUrl(c) {
-      const candidate =
-        (c && (c.productImage || c.imageUrl || c.image || c.featuredImage)) ||
-        liquidProductImage ||
-        "";
-      if (/^(https?:\/\/|data:image\/)/i.test(candidate.trim())) {
-        return candidate.trim();
-      }
-      return PLACEHOLDER_IMG;
+    function resolveImages(c) {
+      const arr = Array.isArray(c.productImages)
+        ? c.productImages.filter((u) => /^(https?:\/\/|data:image\/)/i.test(String(u || "").trim()))
+        : [];
+      if (arr.length > 0) return arr.slice(0, 4);
+      const single = String(c.productImageUrl || "").trim();
+      if (/^(https?:\/\/|data:image\/)/i.test(single)) return [single];
+      return [PLACEHOLDER_IMG];
     }
 
-    // Hide ONLY Add to Cart; keep .shopify-payment-button (Buy it now) visible
-    if (!document.getElementById("preorder-vote-hide-atc")) {
-      const style = document.createElement("style");
-      style.id = "preorder-vote-hide-atc";
-      style.textContent = `
-        form[action*="/cart/add"] button[name="add"],
-        .product-form__submit {
-          display: none !important;
-        }
-      `;
-      document.head.appendChild(style);
-    }
+    function renderCampaignCard(c, idx) {
+      const cid = c.id;
+      const uid = `{{ block.id }}-${idx}`;
+      const title = c.productTitle || "Upcoming Product";
+      const moqGoal = c.targetMoq || c.moqGoal || 150;
+      const subtitle =
+        c.description ||
+        `Target MOQ: ${moqGoal} units. Vote for your size to help us greenlight production.`;
+      const sizes = Array.isArray(c.sizes) && c.sizes.length ? c.sizes : ["S", "M", "L", "XL"];
+      const images = resolveImages(c);
 
-    function getLocalState() {
-      try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw) return JSON.parse(raw);
-      } catch {}
-      return {
-        voted: false,
-        totalVotes: 142,
-        moqGoal: 200,
-        sizes: { S: 24, M: 58, L: 42, XL: 18 },
-        colors: { Black: 77, Olive: 40, Sand: 25 },
-      };
-    }
-
-    function saveLocalState(state) {
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(state));
-      } catch {}
-    }
-
-    function getLeadingKey(map) {
-      let bestKey = "";
-      let bestVal = -1;
-      Object.entries(map || {}).forEach(([k, v]) => {
-        if (v > bestVal) {
-          bestVal = v;
-          bestKey = k;
-        }
-      });
-      return bestKey;
-    }
-
-    function renderWidget(campaign) {
-      const sizes = (campaign && campaign.sizes) || ["S", "M", "L", "XL"];
-      const colors = (campaign && campaign.colors) || ["Black", "Olive", "Sand"];
-      const displayTitle = (campaign && campaign.productTitle) || productTitle;
-      const displayMoq = (campaign && campaign.moqGoal) || 200;
-      const displayImg = resolveImageUrl(campaign);
       let selectedSize = sizes[0];
-      let selectedColor = colors[0];
+      let activeImgIdx = 0;
 
-      // Position right above .shopify-payment-button if present on the page
-      const buyNowBtn = document.querySelector(".shopify-payment-button");
-      if (buyNowBtn && buyNowBtn.parentNode) {
-        buyNowBtn.parentNode.insertBefore(root, buyNowBtn);
-      }
+      const card = document.createElement("div");
+      card.style.cssText =
+        "background:#F0FDF4;border:1px solid #BBF7D0;border-radius:12px;padding:18px;margin-bottom:16px;";
 
-      root.innerHTML = `
-        <div style="margin-bottom: 12px;">
-          <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:10px;padding:16px;margin-bottom:10px;">
-            <div style="display:flex;align-items:center;gap:8px;border-bottom:1px solid #F3F4F6;margin-bottom:14px;padding-bottom:10px;">
-              <span style="width:8px;height:8px;border-radius:999px;background:#14A85B;flex-shrink:0;"></span>
-              <span style="font-size:13px;font-weight:600;color:#111827;">Preorder Voting &bull; Help us Greenlight This Run</span>
-            </div>
-
-            <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px;">
-              <img src="${displayImg}" alt="${displayTitle}" onerror="this.onerror=null;this.src='${PLACEHOLDER_IMG}'" style="width:64px;height:64px;border-radius:8px;object-fit:cover;border:1px solid #E5E7EB;flex-shrink:0;display:block;" />
-              <div style="min-width:0;">
-                <div style="font-size:15px;font-weight:700;color:#111827;line-height:1.25;">${displayTitle}</div>
-                <div style="font-size:12px;color:#6B7280;margin-top:2px;">Target MOQ: ${displayMoq} units &bull; Vote to unlock live demand</div>
-              </div>
-            </div>
-
-            <div style="font-size:12px;font-weight:500;color:#4B5563;margin-bottom:8px;">Select Size</div>
-            <div id="pv-sizes-{{ block.id }}" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;"></div>
-
-            <div style="font-size:12px;font-weight:500;color:#4B5563;margin-bottom:8px;">Select Color</div>
-            <div id="pv-colors-{{ block.id }}" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
-
-            <div id="pv-summary-{{ block.id }}" style="margin-top:14px;"></div>
+      card.innerHTML = `
+        <div style="display:flex;gap:14px;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;">
+          <div style="flex-shrink:0;">
+            <img id="pv-main-img-${uid}" src="${images[0]}" alt="${title}" style="width:96px;height:96px;border-radius:10px;object-fit:cover;border:1px solid #BBF7D0;display:block;" />
+            <div id="pv-thumbs-${uid}" style="display:flex;gap:4px;margin-top:6px;"></div>
           </div>
+          <div style="flex:1;min-width:180px;">
+            <div style="font-size:11px;font-weight:700;color:#166534;letter-spacing:0.04em;margin-bottom:2px;">PREORDER CONCEPT</div>
+            <div style="font-size:17px;font-weight:700;color:#111827;margin-bottom:4px;">${title}</div>
+            <div style="font-size:13px;color:#4B5563;margin-bottom:10px;">${subtitle}</div>
+            <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:6px;">Select Size</div>
+            <div id="pv-sizes-${uid}" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          </div>
+        </div>
 
-          <button
-            id="pv-vote-btn-{{ block.id }}"
-            type="button"
-            style="width:100%;min-height:44px;padding:10px 20px;border:1px solid #121212;border-radius:8px;background:transparent;color:#121212;font-size:15px;font-weight:500;letter-spacing:0.04rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s ease;"
-          >
-            Vote for this Drop
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <input id="pv-email-${uid}" type="email" placeholder="Enter your email for launch alert" style="flex:1;min-width:170px;padding:10px 12px;border-radius:8px;border:1px solid #BBF7D0;background:#FFFFFF;font-size:13px;" />
+          <button id="pv-submit-${uid}" type="button" style="padding:10px 18px;border-radius:8px;border:none;background:#16A34A;color:#FFFFFF;font-size:13px;font-weight:600;cursor:pointer;">
+            Submit Free Vote
           </button>
-          <div id="pv-confirmed-{{ block.id }}" style="display:none;"></div>
+        </div>
+
+        <div id="pv-results-${uid}" style="padding:12px;border-radius:8px;border:1px dashed #BBF7D0;background:#FFFFFF;text-align:center;">
+          <div style="font-size:12px;font-weight:600;color:#166534;margin-bottom:2px;">Live Results Hidden (Anti-Bias Mode)</div>
+          <div style="font-size:11px;color:#6B7280;">Vote to unlock live results &amp; see if your size is winning</div>
         </div>
       `;
 
-      const sizesEl = document.getElementById("pv-sizes-{{ block.id }}");
-      const colorsEl = document.getElementById("pv-colors-{{ block.id }}");
-      const summaryEl = document.getElementById("pv-summary-{{ block.id }}");
-      const voteBtn = document.getElementById("pv-vote-btn-{{ block.id }}");
-      const confirmedEl = document.getElementById("pv-confirmed-{{ block.id }}");
-
-      function renderOptions(revealed, sizeMap, colorMap) {
-        const leadingSize = revealed ? getLeadingKey(sizeMap) : "";
-        const leadingColor = revealed ? getLeadingKey(colorMap) : "";
-        const sizeTotal = Object.values(sizeMap || {}).reduce((a, b) => a + b, 0) || 1;
-        const colorTotal = Object.values(colorMap || {}).reduce((a, b) => a + b, 0) || 1;
-
-        sizesEl.innerHTML = "";
-        sizes.forEach((s) => {
-          const active = s === selectedSize;
-          const isLeading = revealed && s === leadingSize;
-          const pct = revealed ? Math.round(((sizeMap[s] || 0) / sizeTotal) * 100) : 0;
-
-          const btn = document.createElement("button");
-          btn.type = "button";
-          const highlighted = active || isLeading;
-          btn.style.cssText = `
-            position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-            min-height:54px;padding:6px 8px;border-radius:8px;cursor:pointer;overflow:visible;
-            border:${highlighted ? "1.5px solid #138A50" : "1px solid #E5E7EB"};
-            background:${highlighted ? "#E3F5EC" : "#FFFFFF"};
-            color:${highlighted ? "#0D3B2E" : "#111827"};
-          `;
-          btn.innerHTML = `
-            ${isLeading ? `<span style="position:absolute;top:-8px;right:8px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:999px;background:#14A85B;color:#FFFFFF;text-transform:uppercase;z-index:2;line-height:1.2;">LEADING</span>` : ""}
-            ${active ? `<span style="position:absolute;top:4px;right:6px;font-size:10px;font-weight:700;color:#138A50;line-height:1;">✓</span>` : ""}
-            <span style="font-size:13px;font-weight:700;line-height:1.1;">${s}</span>
-            ${revealed ? `<span style="font-size:12px;font-weight:500;color:${highlighted ? "#0D3B2E" : "#6B7280"};line-height:1.1;">${pct}%</span>` : ""}
-          `;
-          btn.onclick = () => {
-            selectedSize = s;
-            renderOptions(revealed, sizeMap, colorMap);
-          };
-          sizesEl.appendChild(btn);
-        });
-
-        colorsEl.innerHTML = "";
-        colors.forEach((c) => {
-          const active = c === selectedColor;
-          const isLeading = revealed && c === leadingColor;
-          const pct = revealed ? Math.round(((colorMap[c] || 0) / colorTotal) * 100) : 0;
-
-          const btn = document.createElement("button");
-          btn.type = "button";
-          const highlighted = active || isLeading;
-          btn.style.cssText = `
-            position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-            min-height:54px;padding:6px 8px;border-radius:8px;cursor:pointer;overflow:visible;
-            border:${highlighted ? "1.5px solid #138A50" : "1px solid #E5E7EB"};
-            background:${highlighted ? "#E3F5EC" : "#FFFFFF"};
-            color:${highlighted ? "#0D3B2E" : "#111827"};
-          `;
-          btn.innerHTML = `
-            ${isLeading ? `<span style="position:absolute;top:-8px;right:8px;font-size:9px;font-weight:700;padding:2px 7px;border-radius:999px;background:#14A85B;color:#FFFFFF;text-transform:uppercase;z-index:2;line-height:1.2;">LEADING</span>` : ""}
-            ${active ? `<span style="position:absolute;top:4px;right:6px;font-size:10px;font-weight:700;color:#138A50;line-height:1;">✓</span>` : ""}
-            <span style="font-size:13px;font-weight:700;line-height:1.1;">${c}</span>
-            ${revealed ? `<span style="font-size:12px;font-weight:500;color:${highlighted ? "#0D3B2E" : "#6B7280"};line-height:1.1;">${pct}%</span>` : ""}
-          `;
-          btn.onclick = () => {
-            selectedColor = c;
-            renderOptions(revealed, sizeMap, colorMap);
-          };
-          colorsEl.appendChild(btn);
-        });
-      }
-
-      function showResults(totalVotes, moqGoal, sizeMap, colorMap) {
-        const moqPct = Math.min(100, Math.round((totalVotes / (moqGoal || 1)) * 100));
-        const leadColor = getLeadingKey(colorMap) || selectedColor;
-        const leadSize = getLeadingKey(sizeMap) || selectedSize;
-
-        summaryEl.innerHTML = `
-          <div style="font-size:12px;color:#111827;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600;margin-bottom:6px;">
-              <span>Total votes: ${totalVotes} &bull; Leading: ${leadColor} / ${leadSize}</span>
-              <span style="color:#4B5563;font-weight:500;">${moqPct}% towards MOQ goal (${totalVotes}/${moqGoal} votes)</span>
-            </div>
-            <div style="height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden;">
-              <div style="width:${moqPct}%;height:100%;background:#14A85B;border-radius:999px;transition:width 0.4s ease;"></div>
-            </div>
-          </div>
-        `;
-        voteBtn.style.display = "none";
-        confirmedEl.style.display = "block";
-        confirmedEl.innerHTML = `
-          <div style="background:#E3F5EC;border:1px solid #A7F3D0;color:#138A50;border-radius:8px;padding:12px 14px;">
-            <div style="font-size:13px;font-weight:700;margin-bottom:2px;">✓ Vote Recorded &bull; Thank you for your feedback!</div>
-            <div style="font-size:12px;font-weight:400;">We will notify you if this batch goes into production.</div>
-          </div>
-        `;
-        renderOptions(true, sizeMap, colorMap);
-      }
-
-      const local = getLocalState();
-      if (local.voted) {
-        voteBtn.textContent = "Vote Recorded";
-        showResults(local.totalVotes, local.moqGoal, local.sizes, local.colors);
-      } else {
-        renderOptions(false, local.sizes, local.colors);
-      }
-
-      voteBtn.onclick = () => {
-        if (campaign && campaign.id && appUrl) {
-          voteBtn.disabled = true;
-          voteBtn.textContent = "Submitting...";
-          fetch(`${appUrl}/api/storefront/vote`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              campaignId: campaign.id,
-              size: selectedSize,
-              color: selectedColor,
-            }),
-          })
-            .then((r) => r.json())
-            .then((res) => {
-              if (res.ok && res.results) {
-                voteBtn.textContent = "Vote Recorded";
-                const sMap = {};
-                (res.results.sizeVotes || []).forEach((v) => (sMap[v.label] = v.votes));
-                const cMap = {};
-                (res.results.colorVotes || []).forEach((v) => (cMap[v.label] = v.votes));
-                showResults(res.results.totalVotes, res.results.moqGoal, sMap, cMap);
-                return;
-              }
-              throw new Error("Fallback");
-            })
-            .catch(() => {
-              const st = getLocalState();
-              if (!st.voted) {
-                st.voted = true;
-                st.totalVotes += 1;
-                st.sizes[selectedSize] = (st.sizes[selectedSize] || 0) + 1;
-                st.colors[selectedColor] = (st.colors[selectedColor] || 0) + 1;
-                saveLocalState(st);
-              }
-              voteBtn.disabled = false;
-              voteBtn.textContent = "Vote Recorded";
-              showResults(st.totalVotes, st.moqGoal, st.sizes, st.colors);
+      const mainImgEl = card.querySelector(`#pv-main-img-${uid}`);
+      const thumbsEl = card.querySelector(`#pv-thumbs-${uid}`);
+      if (images.length > 1) {
+        images.forEach((src, i) => {
+          const tBtn = document.createElement("button");
+          tBtn.type = "button";
+          tBtn.style.cssText = `padding:0;width:22px;height:22px;border-radius:4px;overflow:hidden;cursor:pointer;border:${i === activeImgIdx ? "2px solid #16A34A" : "1px solid #BBF7D0"};background:#fff;`;
+          tBtn.innerHTML = `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
+          tBtn.onclick = () => {
+            activeImgIdx = i;
+            mainImgEl.src = src;
+            Array.from(thumbsEl.children).forEach((ch, ci) => {
+              ch.style.border = ci === i ? "2px solid #16A34A" : "1px solid #BBF7D0";
             });
-          return;
-        }
+          };
+          thumbsEl.appendChild(tBtn);
+        });
+      }
 
-        const st = getLocalState();
-        if (!st.voted) {
-          st.voted = true;
-          st.totalVotes += 1;
-          st.sizes[selectedSize] = (st.sizes[selectedSize] || 0) + 1;
-          st.colors[selectedColor] = (st.colors[selectedColor] || 0) + 1;
-          saveLocalState(st);
-        }
-        voteBtn.textContent = "Vote Recorded";
-        showResults(st.totalVotes, st.moqGoal, st.sizes, st.colors);
+      const sizesEl = card.querySelector(`#pv-sizes-${uid}`);
+      sizes.forEach((s) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = s;
+        btn.style.cssText = `padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${s === selectedSize ? "#16A34A" : "#BBF7D0"};background:${s === selectedSize ? "#16A34A" : "#FFFFFF"};color:${s === selectedSize ? "#FFFFFF" : "#166534"};`;
+        btn.onclick = () => {
+          selectedSize = s;
+          Array.from(sizesEl.children).forEach((child) => {
+            const active = child.textContent === s;
+            child.style.background = active ? "#16A34A" : "#FFFFFF";
+            child.style.color = active ? "#FFFFFF" : "#166534";
+            child.style.borderColor = active ? "#16A34A" : "#BBF7D0";
+          });
+        };
+        sizesEl.appendChild(btn);
+      });
+
+      const submitBtn = card.querySelector(`#pv-submit-${uid}`);
+      const resultsEl = card.querySelector(`#pv-results-${uid}`);
+
+      submitBtn.onclick = () => {
+        const emailEl = card.querySelector(`#pv-email-${uid}`);
+        const email = emailEl ? emailEl.value : "";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Submitting...";
+
+        fetch(`${appUrl}/api/storefront/vote`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            campaignId: cid,
+            size: selectedSize,
+            email,
+          }),
+        })
+          .then((r) => r.json())
+          .then((res) => {
+            if (!res.ok) {
+              resultsEl.innerHTML = `<div style="font-size:12px;color:#DC2626;">${res.error || "Could not submit vote."}</div>`;
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Submit Free Vote";
+              return;
+            }
+            submitBtn.textContent = "Vote Submitted ✓";
+            const r = res.results;
+            const pct = Math.min(100, Math.round((r.totalVotes / (r.moqGoal || 1)) * 100));
+            const sizeTotal = (r.sizeVotes || []).reduce((a, b) => a + b.votes, 0) || 1;
+            const sizeSummary = (r.sizeVotes || [])
+              .map((v) => `${v.label}: ${Math.round((v.votes / sizeTotal) * 100)}%`)
+              .join(" • ");
+
+            resultsEl.style.border = "1px solid #BBF7D0";
+            resultsEl.style.textAlign = "left";
+            resultsEl.innerHTML = `
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#111827;margin-bottom:6px;">
+                <span>MOQ Goal Progress</span>
+                <span style="color:#16A34A;">${r.totalVotes} / ${r.moqGoal} (${pct}%)</span>
+              </div>
+              <div style="height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden;margin-bottom:8px;">
+                <div style="width:${pct}%;height:100%;background:#16A34A;border-radius:999px;"></div>
+              </div>
+              ${sizeSummary ? `<div style="font-size:11px;color:#4B5563;"><strong>Sizes:</strong> ${sizeSummary}</div>` : ""}
+            `;
+          })
+          .catch(() => {
+            resultsEl.innerHTML = `<div style="font-size:12px;color:#DC2626;">Network error submitting vote.</div>`;
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit Free Vote";
+          });
       };
+
+      return card;
     }
 
-      fetch(`${appUrl}/api/public/campaigns?shop=${encodeURIComponent(shopDomain)}`)
-        .then((r) => r.json())
-        .then((data) => {
-          const list = (data && Array.isArray(data.campaigns)) ? data.campaigns : [];
-          if (list.length === 0) return;
-          const cleanId = String(productId).replace(/^gid:\/\/shopify\/Product\//, "").trim();
-          const cleanHandle = String(handle).trim().toLowerCase();
-          const matched = list.find((c) => {
-            const cId = String(c.productId || "").replace(/^gid:\/\/shopify\/Product\//, "").trim();
-            const cHandle = String(c.productHandle || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
-            return (cleanId && cId === cleanId) || (cleanHandle && cHandle === cleanHandle);
-          }) || list[0];
-          if (matched) renderWidget(matched);
-        })
-        .catch((err) => console.error("[Preorder Vote] Failed to load campaigns:", err));
+    fetch(`${appUrl}/api/campaigns/active?shop=${encodeURIComponent(shopDomain)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        const list = data && Array.isArray(data.campaigns) ? data.campaigns : [];
+        root.innerHTML = "";
+        if (list.length === 0) return;
+
+        // Hide ONLY Add to Cart; keep .shopify-payment-button (Buy it now) visible
+        if (!document.getElementById("preorder-vote-hide-atc")) {
+          const style = document.createElement("style");
+          style.id = "preorder-vote-hide-atc";
+          style.textContent = `
+            form[action*="/cart/add"] button[name="add"],
+            .product-form__submit {
+              display: none !important;
+            }
+          `;
+          document.head.appendChild(style);
+        }
+
+        list.forEach((c, idx) => root.appendChild(renderCampaignCard(c, idx)));
+      })
+      .catch((err) => console.error("[Preorder Vote] Failed to load campaigns:", err));
   })();
 </script>
 
