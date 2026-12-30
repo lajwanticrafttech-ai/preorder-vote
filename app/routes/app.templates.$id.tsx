@@ -25,8 +25,13 @@ import {
 } from "@shopify/polaris";
 
 export const loader = async () => {
-  const campaigns = await listCampaigns();
-  return json({ campaigns });
+  try {
+    const campaigns = await listCampaigns();
+    return json({ campaigns });
+  } catch (err) {
+    console.error("[app.templates.$id] Failed to load campaigns:", err);
+    return json({ campaigns: [] });
+  }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -463,6 +468,26 @@ export default function TemplateDetailPage() {
           </Text>
         </Modal.Section>
       </Modal>
+    </Page>
+  );
+}
+
+export function ErrorBoundary() {
+  const navigate = useNavigate();
+  return (
+    <Page
+      title="Template Preview Error"
+      backAction={{
+        content: "Templates Gallery",
+        onAction: () => navigate("/app/templates"),
+      }}
+    >
+      <Banner tone="critical" title="Unable to load template preview">
+        <p>
+          An unexpected error occurred while loading this template. Please
+          return to the Templates Gallery and try again.
+        </p>
+      </Banner>
     </Page>
   );
 }
