@@ -145,19 +145,21 @@
             email,
           }),
         })
-          .then((r) => r.json())
-          .then((res) => {
-            if (!res.ok) {
-              resultsEl.innerHTML = `<div style="font-size:12px;color:#DC2626;">${res.error || "Could not submit vote."}</div>`;
+          .then(async (r) => {
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok || !data.ok) {
+              const reason = data.error || `HTTP ${r.status}`;
+              console.error("[Preorder Vote] Vote failed:", r.status, data);
+              resultsEl.innerHTML = `<div style="font-size:12px;color:#DC2626;">Vote failed (${r.status}): ${reason}</div>`;
               submitBtn.disabled = false;
               submitBtn.textContent = "Submit Free Vote";
               return;
             }
             submitBtn.textContent = "Vote Submitted ✓";
-            const r = res.results;
-            const pct = Math.min(100, Math.round((r.totalVotes / (r.moqGoal || 1)) * 100));
-            const sizeTotal = (r.sizeVotes || []).reduce((a, b) => a + b.votes, 0) || 1;
-            const sizeSummary = (r.sizeVotes || [])
+            const resData = data.results;
+            const pct = Math.min(100, Math.round((resData.totalVotes / (resData.moqGoal || 1)) * 100));
+            const sizeTotal = (resData.sizeVotes || []).reduce((a, b) => a + b.votes, 0) || 1;
+            const sizeSummary = (resData.sizeVotes || [])
               .map((v) => `${v.label}: ${Math.round((v.votes / sizeTotal) * 100)}%`)
               .join(" • ");
 
@@ -166,7 +168,7 @@
             resultsEl.innerHTML = `
               <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:#111827;margin-bottom:6px;">
                 <span>MOQ Goal Progress</span>
-                <span style="color:#16A34A;">${r.totalVotes} / ${r.moqGoal} (${pct}%)</span>
+                <span style="color:#16A34A;">${resData.totalVotes} / ${resData.moqGoal} (${pct}%)</span>
               </div>
               <div style="height:6px;border-radius:999px;background:#E5E7EB;overflow:hidden;margin-bottom:8px;">
                 <div style="width:${pct}%;height:100%;background:#16A34A;border-radius:999px;"></div>
@@ -174,8 +176,9 @@
               ${sizeSummary ? `<div style="font-size:11px;color:#4B5563;"><strong>Sizes:</strong> ${sizeSummary}</div>` : ""}
             `;
           })
-          .catch(() => {
-            resultsEl.innerHTML = `<div style="font-size:12px;color:#DC2626;">Network error submitting vote.</div>`;
+          .catch((err) => {
+            console.error("[Preorder Vote] Vote network/CORS error:", err);
+            resultsEl.innerHTML = `<div style="font-size:12px;color:#DC2626;">Network/CORS error: ${err && err.message ? err.message : "Request blocked"}</div>`;
             submitBtn.disabled = false;
             submitBtn.textContent = "Submit Free Vote";
           });
