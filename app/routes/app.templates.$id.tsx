@@ -48,6 +48,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const campaignId = String(formData.get("campaignId") || "");
     const productTitle = String(formData.get("productTitle") || "New Product");
     const imageUrl = String(formData.get("imageUrl") || "");
+    const imagesRaw = String(formData.get("imagesJson") || "[]");
+    let images: string[] = [];
+    try {
+      images = JSON.parse(imagesRaw);
+    } catch {
+      images = imageUrl ? [imageUrl] : [];
+    }
+    const primaryImage = images[0] || imageUrl || "";
     const description = String(formData.get("description") || "");
     const templateKey = String(
       formData.get("templateKey") || "minimalist-free-vote"
@@ -61,6 +69,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (campaignId) {
       await updateCampaign(campaignId, {
         productTitle,
+        imageUrl: primaryImage,
+        imagesJson: JSON.stringify(images),
         moqGoal,
       });
       await updateCampaignLifecycle(campaignId, {
@@ -76,7 +86,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         productId: String(Date.now()),
         productTitle,
         productHandle: slug || "upcoming-product",
-        imageUrl,
+        imageUrl: primaryImage,
+        images,
         description,
         templateKey,
         templateName,
@@ -131,9 +142,11 @@ export default function TemplateDetailPage() {
   const [selectedColor, setSelectedColor] = useState("Black");
   const [email, setEmail] = useState("");
   const [depositAmount, setDepositAmount] = useState<0 | 5 | 10>(0);
-  const [productImage, setProductImage] = useState(
-    template?.defaultPreview.imageUrl || ""
+  const [productImages, setProductImages] = useState<string[]>(
+    template?.defaultPreview.imageUrl ? [template.defaultPreview.imageUrl] : []
   );
+  const [newImageUrl, setNewImageUrl] = useState("");
+  const productImage = productImages[0] || "";
   const [productName, setProductName] = useState(
     template?.defaultPreview.productName || ""
   );
@@ -149,7 +162,23 @@ export default function TemplateDetailPage() {
 
   useEffect(() => {
     if (!template) return;
-    setProductImage(template.defaultPreview.imageUrl);
+    const storageKey = `preorder_vote_template_images_${template.id}`;
+    let initialImages = template.defaultPreview.imageUrl
+      ? [template.defaultPreview.imageUrl]
+      : [];
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          initialImages = parsed;
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    setProductImages(initialImages);
+    setNewImageUrl("");
     setProductName(template.defaultPreview.productName);
     setCountdownText(template.defaultPreview.countdownText);
     setStatusBadge(template.defaultPreview.statusBadge);
@@ -158,6 +187,18 @@ export default function TemplateDetailPage() {
     setExtraVotes([]);
     setEmail("");
   }, [template]);
+
+  useEffect(() => {
+    if (!template) return;
+    try {
+      window.localStorage.setItem(
+        `preorder_vote_template_images_${template.id}`,
+        JSON.stringify(productImages)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [productImages, template]);
   const [extraVotes, setExtraVotes] = useState<{ size: string; color: string }[]>(
     []
   );
@@ -213,7 +254,8 @@ export default function TemplateDetailPage() {
     const fd = new FormData();
     fd.append("campaignId", selectedCampaignId);
     fd.append("productTitle", productName || template.name);
-    fd.append("imageUrl", productImage);
+    fd.append("imageUrl", productImages[0] || "");
+    fd.append("imagesJson", JSON.stringify(productImages));
     fd.append("description", subtitleText);
     fd.append("templateKey", template.previewComponentKey);
     fd.append("templateName", template.name);
@@ -221,10 +263,21 @@ export default function TemplateDetailPage() {
   };
 
   const handleResetPreview = () => {
+    const defaultImgs = template.defaultPreview.imageUrl
+      ? [template.defaultPreview.imageUrl]
+      : [];
+    try {
+      window.localStorage.removeItem(
+        `preorder_vote_template_images_${template.id}`
+      );
+    } catch {
+      // Ignore storage errors
+    }
     setHasVoted(false);
     setExtraVotes([]);
     setEmail("");
-    setProductImage(template.defaultPreview.imageUrl);
+    setProductImages(defaultImgs);
+    setNewImageUrl("");
     setProductName(template.defaultPreview.productName);
     setCountdownText(template.defaultPreview.countdownText);
     setStatusBadge(template.defaultPreview.statusBadge);
@@ -352,7 +405,11 @@ export default function TemplateDetailPage() {
                   const found = campaigns.find((c) => c.id === val);
                   if (found) {
                     setProductName(found.productTitle);
-                    if (found.imageUrl) setProductImage(found.imageUrl);
+                    if (found.images && found.images.length > 0) {
+                      setProductImages(found.images);
+                    } else if (found.imageUrl) {
+                      setProductImages([found.imageUrl]);
+                    }
                     setSubtitleText(
                       `Target MOQ: ${found.moqGoal} units. Cast your vote to unlock live demand.`
                     );
@@ -362,41 +419,160 @@ export default function TemplateDetailPage() {
                 }}
               />
 
-              <InlineStack gap="200" blockAlign="end" wrap>
-                <div style={{ flex: 1, minWidth: "220px" }}>
-                  <TextField
-                    label="Product Image URL"
-                    value={productImage}
-                    onChange={setProductImage}
-                    placeholder="https://..."
-                    autoComplete="off"
-                  />
-                </div>
-                <label
-                  style={{
-                    padding: "7px 12px",
-                    borderRadius: "8px",
-                    border: "1px solid #d1d5db",
-                    backgroundColor: "#ffffff",
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    cursor: "pointer",
-                  }}
-                >
-                  Upload Image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: "none" }}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        setProductImage(URL.createObjectURL(file));
-                      }
+              <BlockStack gap="200">
+                <InlineStack gap="200" blockAlign="end" wrap>
+                  <div style={{ flex: 1, minWidth: "220px" }}>
+                    <TextField
+                      label={`Product Images (${productImages.length}/4)`}
+                      value={newImageUrl}
+                      onChange={setNewImageUrl}
+                      placeholder="Paste image URL (https://...)"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <Button
+                    disabled={!newImageUrl.trim() || productImages.length >= 4}
+                    onClick={() => {
+                      const trimmed = newImageUrl.trim();
+                      if (!trimmed || productImages.length >= 4) return;
+                      setProductImages((prev) => [...prev, trimmed]);
+                      setNewImageUrl("");
                     }}
-                  />
-                </label>
-              </InlineStack>
+                  >
+                    Add URL
+                  </Button>
+                  <label
+                    style={{
+                      padding: "7px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #d1d5db",
+                      backgroundColor: "#ffffff",
+                      fontSize: "13px",
+                      fontWeight: 500,
+                      cursor:
+                        productImages.length >= 4 ? "not-allowed" : "pointer",
+                      opacity: productImages.length >= 4 ? 0.5 : 1,
+                    }}
+                  >
+                    Upload Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={productImages.length >= 4}
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file || productImages.length >= 4) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setProductImages((prev) =>
+                              [...prev, reader.result as string].slice(0, 4)
+                            );
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </InlineStack>
+
+                {productImages.length > 0 && (
+                  <InlineStack gap="200" wrap>
+                    {productImages.map((img, idx) => (
+                      <div
+                        key={`${img}-${idx}`}
+                        style={{
+                          border:
+                            idx === 0
+                              ? "2px solid #16A34A"
+                              : "1px solid #e5e7eb",
+                          borderRadius: "8px",
+                          padding: "4px",
+                          backgroundColor: "#ffffff",
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "4px",
+                        }}
+                      >
+                        <img
+                          src={img}
+                          alt={`Product ${idx + 1}`}
+                          style={{
+                            width: "56px",
+                            height: "56px",
+                            objectFit: "cover",
+                            borderRadius: "6px",
+                          }}
+                        />
+                        <div style={{ display: "flex", gap: "4px" }}>
+                          {idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setProductImages((prev) => {
+                                  const next = [...prev];
+                                  [next[idx - 1], next[idx]] = [
+                                    next[idx],
+                                    next[idx - 1],
+                                  ];
+                                  return next;
+                                });
+                              }}
+                              style={{
+                                fontSize: "10px",
+                                padding: "2px 5px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              ←
+                            </button>
+                          )}
+                          {idx < productImages.length - 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setProductImages((prev) => {
+                                  const next = [...prev];
+                                  [next[idx], next[idx + 1]] = [
+                                    next[idx + 1],
+                                    next[idx],
+                                  ];
+                                  return next;
+                                });
+                              }}
+                              style={{
+                                fontSize: "10px",
+                                padding: "2px 5px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              →
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProductImages((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            style={{
+                              fontSize: "10px",
+                              padding: "2px 5px",
+                              color: "#DC2626",
+                              cursor: "pointer",
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </InlineStack>
+                )}
+              </BlockStack>
 
               <div
                 style={{
@@ -458,6 +634,7 @@ export default function TemplateDetailPage() {
                     email={email}
                     depositAmount={depositAmount}
                     productImage={productImage}
+                    productImages={productImages}
                     productName={productName}
                     countdownText={countdownText}
                     statusBadge={statusBadge}

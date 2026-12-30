@@ -27,6 +27,7 @@ export interface CampaignRecord {
   productTitle: string;
   productHandle: string;
   imageUrl: string;
+  images: string[];
   description: string;
   templateKey: PreviewComponentKey;
   templateName: string;
@@ -65,6 +66,7 @@ function mapCampaignToRecord(
     productTitle: string;
     productHandle: string;
     imageUrl: string;
+    imagesJson?: string;
     description: string;
     templateKey: string;
     templateName: string;
@@ -84,6 +86,9 @@ function mapCampaignToRecord(
   const colors: string[] = JSON.parse(
     c.colorsJson || '["Black","Olive","Sand"]'
   );
+  const parsedImages: string[] = JSON.parse(c.imagesJson || "[]");
+  const images =
+    parsedImages.length > 0 ? parsedImages : c.imageUrl ? [c.imageUrl] : [];
 
   const sizeVotes = sizes.map((label) => ({
     label,
@@ -100,6 +105,7 @@ function mapCampaignToRecord(
     productTitle: c.productTitle,
     productHandle: c.productHandle,
     imageUrl: c.imageUrl,
+    images,
     description: c.description,
     templateKey: c.templateKey as PreviewComponentKey,
     templateName: c.templateName,
@@ -169,6 +175,7 @@ export async function createCampaign(input: {
   productTitle: string;
   productHandle: string;
   imageUrl?: string;
+  images?: string[];
   description?: string;
   templateKey: PreviewComponentKey;
   templateName: string;
@@ -188,7 +195,14 @@ export async function createCampaign(input: {
       productId: input.productId,
       productTitle: input.productTitle,
       productHandle: input.productHandle,
-      imageUrl: input.imageUrl || "",
+      imageUrl: input.imageUrl || input.images?.[0] || "",
+      imagesJson: JSON.stringify(
+        input.images && input.images.length > 0
+          ? input.images
+          : input.imageUrl
+            ? [input.imageUrl]
+            : []
+      ),
       description: input.description || "",
       templateKey: input.templateKey,
       templateName: input.templateName,
@@ -211,6 +225,8 @@ export async function updateCampaign(
     productTitle?: string;
     productId?: string;
     productHandle?: string;
+    imageUrl?: string;
+    imagesJson?: string;
     moqGoal?: number;
     startDate?: string;
     endDate?: string;

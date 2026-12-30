@@ -26,6 +26,7 @@ model Campaign {
   productTitle          String
   productHandle         String
   imageUrl              String   @default("")
+  imagesJson            String   @default("[]")
   description           String   @default("")
   templateKey           String
   templateName          String

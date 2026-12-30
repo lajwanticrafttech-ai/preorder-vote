@@ -1,5 +1,6 @@
 import React from "react";
 import { PostVoteResults } from "./PostVoteResults";
+import { ProductImageGallery } from "./ProductImageGallery";
 import type { TemplatePreviewProps } from "./types";
 
 import { PLAN_THEMES } from "~/config/themes.config";
@@ -18,6 +19,7 @@ export function VariantDemandGridTemplate({
   selectedColor,
   email,
   productImage,
+  productImages,
   productName,
   countdownText,
   statusBadge,
@@ -46,18 +48,18 @@ export function VariantDemandGridTemplate({
           flexWrap: "wrap",
         }}
       >
-        {productImage && (
-          <img
-            src={productImage}
+        {(productImages?.length || productImage) && (
+          <ProductImageGallery
+            images={
+              productImages && productImages.length > 0
+                ? productImages
+                : productImage
+                  ? [productImage]
+                  : []
+            }
             alt={productName || "Merino Knit Polo"}
-            style={{
-              width: "88px",
-              height: "88px",
-              borderRadius: "10px",
-              objectFit: "cover",
-              border: `1px solid ${theme.border}`,
-              flexShrink: 0,
-            }}
+            size={88}
+            borderColor={theme.border}
           />
         )}
 

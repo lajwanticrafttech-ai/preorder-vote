@@ -1,5 +1,6 @@
 import React from "react";
 import { PostVoteResults } from "./PostVoteResults";
+import { ProductImageGallery } from "./ProductImageGallery";
 import type { TemplatePreviewProps } from "./types";
 
 import { PLAN_THEMES } from "~/config/themes.config";
@@ -15,6 +16,7 @@ export function MinimalistVoteTemplate({
   selectedSize,
   email,
   productImage,
+  productImages,
   productName,
   statusBadge,
   subtitleText,
@@ -33,17 +35,15 @@ export function MinimalistVoteTemplate({
       }}
     >
       <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-        <img
-          src={productImage || DEFAULT_HOODIE_IMAGE}
-          alt="Heavyweight Boxy Hoodie"
-          style={{
-            width: "120px",
-            height: "120px",
-            borderRadius: "10px",
-            objectFit: "cover",
-            flexShrink: 0,
-            border: `1px solid ${theme.border}`,
-          }}
+        <ProductImageGallery
+          images={
+            productImages && productImages.length > 0
+              ? productImages
+              : [productImage || DEFAULT_HOODIE_IMAGE]
+          }
+          alt={productName || "Heavyweight Boxy Hoodie"}
+          size={120}
+          borderColor={theme.border}
         />
         <div style={{ flex: 1, minWidth: "200px" }}>
           <div style={{ fontSize: "11px", color: "#6b7280", fontWeight: 600 }}>

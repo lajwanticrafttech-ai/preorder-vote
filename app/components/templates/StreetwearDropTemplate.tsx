@@ -1,5 +1,6 @@
 import React from "react";
 import { PostVoteResults } from "./PostVoteResults";
+import { ProductImageGallery } from "./ProductImageGallery";
 import type { TemplatePreviewProps } from "./types";
 
 import { PLAN_THEMES } from "~/config/themes.config";
@@ -15,6 +16,7 @@ export function StreetwearDropTemplate({
   selectedSize,
   email,
   productImage,
+  productImages,
   productName,
   countdownText,
   statusBadge,
@@ -70,17 +72,15 @@ export function StreetwearDropTemplate({
           flexWrap: "wrap",
         }}
       >
-        <img
-          src={productImage || DEFAULT_JACKET_IMAGE}
-          alt="Washed Cargo Jacket"
-          style={{
-            width: "88px",
-            height: "88px",
-            borderRadius: "10px",
-            objectFit: "cover",
-            border: "1px solid #3f3f46",
-            flexShrink: 0,
-          }}
+        <ProductImageGallery
+          images={
+            productImages && productImages.length > 0
+              ? productImages
+              : [productImage || DEFAULT_JACKET_IMAGE]
+          }
+          alt={productName || "Washed Cargo Jacket"}
+          size={88}
+          borderColor="#3f3f46"
         />
         <div style={{ flex: 1, minWidth: "180px" }}>
           <div style={{ fontSize: "20px", fontWeight: 800, marginBottom: "4px" }}>

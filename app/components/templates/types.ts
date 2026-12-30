@@ -8,6 +8,7 @@ export interface TemplatePreviewProps {
   email: string;
   depositAmount: 0 | 5 | 10;
   productImage?: string;
+  productImages?: string[];
   productName?: string;
   countdownText?: string;
   statusBadge?: string;
