@@ -84,7 +84,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   return redirect("/app/campaigns");
 };
-import { getTemplateById, type MockVoteStats } from "~/config/templates.config";
+import {
+  getTemplateById,
+  TEMPLATES_REGISTRY,
+  type MockVoteStats,
+} from "~/config/templates.config";
 import { PLAN_LABELS, useMockPlan } from "~/context/MockPlanContext";
 import { TemplatePreviewRenderer } from "~/components/templates/TemplatePreviewRenderer";
 
@@ -95,7 +99,7 @@ export default function TemplateDetailPage() {
   const { campaigns } = useLoaderData<typeof loader>();
   const { isTemplateUnlocked } = useMockPlan();
 
-  const template = getTemplateById(id);
+  const template = getTemplateById(id) ?? TEMPLATES_REGISTRY[0];
   const [selectedCampaignId, setSelectedCampaignId] = useState("");
 
   const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
