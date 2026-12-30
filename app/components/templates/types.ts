@@ -9,8 +9,6 @@ export interface TemplatePreviewProps {
   depositAmount: 0 | 5 | 10;
   productImage?: string;
   productImages?: string[];
-  customSizes?: string[];
-  customColors?: { label: string; hex: string }[];
   productName?: string;
   countdownText?: string;
   statusBadge?: string;

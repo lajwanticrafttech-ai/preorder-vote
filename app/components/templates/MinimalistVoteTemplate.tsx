@@ -17,7 +17,6 @@ export function MinimalistVoteTemplate({
   email,
   productImage,
   productImages,
-  customSizes,
   productName,
   statusBadge,
   subtitleText,
@@ -76,7 +75,7 @@ export function MinimalistVoteTemplate({
               Select Size
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              {(customSizes && customSizes.length > 0 ? customSizes : SIZES).map((size) => {
+              {SIZES.map((size) => {
                 const active = selectedSize === size;
                 return (
                   <button
