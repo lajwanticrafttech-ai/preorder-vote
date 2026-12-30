@@ -299,9 +299,20 @@
     }
 
     if (appUrl) {
-      fetch(`${appUrl}/api/storefront/campaign?productId=${encodeURIComponent(productId)}&handle=${encodeURIComponent(handle)}`)
+      const shopDomain = (window.Shopify && window.Shopify.shop) || "";
+      fetch(`${appUrl}/api/public/campaigns?shop=${encodeURIComponent(shopDomain)}`)
         .then((r) => r.json())
-        .then((data) => renderWidget(data && data.campaign ? data.campaign : null))
+        .then((data) => {
+          const list = (data && Array.isArray(data.campaigns)) ? data.campaigns : [];
+          const cleanId = String(productId).replace(/^gid:\/\/shopify\/Product\//, "").trim();
+          const cleanHandle = String(handle).trim().toLowerCase();
+          const matched = list.find((c) => {
+            const cId = String(c.productId || "").replace(/^gid:\/\/shopify\/Product\//, "").trim();
+            const cHandle = String(c.productHandle || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
+            return (cleanId && cId === cleanId) || (cleanHandle && cHandle === cleanHandle);
+          }) || list[0] || null;
+          renderWidget(matched);
+        })
         .catch(() => renderWidget(null));
     } else {
       renderWidget(null);
