@@ -105,14 +105,13 @@ export default function PricingPage() {
           >
             {PLANS.map((plan) => {
               const isCurrent = activePlan === plan.tier;
-              const isPro = plan.tier === "pro";
 
               return (
                 <div
                   key={plan.tier}
                   style={{
-                    backgroundColor: isPro ? "#F8FFFB" : "#FFFFFF",
-                    border: isPro
+                    backgroundColor: isCurrent ? "#E3F5EC" : "#FFFFFF",
+                    border: isCurrent
                       ? "1.5px solid #14A85B"
                       : "1px solid #E5E7EB",
                     borderRadius: "14px",
