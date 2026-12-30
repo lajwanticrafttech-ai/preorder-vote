@@ -7,7 +7,7 @@
 
 <div
   id="pv-section-{{ block.id }}"
-  data-app-url="{{ block.settings.app_backend_url | escape }}"
+  data-shop-domain="{{ shop.permanent_domain | escape }}"
   data-campaign-id="{{ block.settings.campaign_id | escape }}"
   data-override-name="{{ block.settings.product_name | escape }}"
   data-override-image="{{ block.settings.image_url | escape }}"
@@ -19,7 +19,8 @@
     const root = document.getElementById("pv-section-{{ block.id }}");
     if (!root) return;
 
-    const appUrl = (root.dataset.appUrl || "").replace(/\/$/, "");
+    const appUrl = "https://preorder-vote.vercel.app";
+    const shopDomain = root.dataset.shopDomain || (window.Shopify && window.Shopify.shop) || "";
     const campaignId = (root.dataset.campaignId || "").trim();
     const overrideName = (root.dataset.overrideName || "").trim();
     const overrideImage = (root.dataset.overrideImage || "").trim();
@@ -221,9 +222,9 @@
       root.appendChild(grid);
     }
 
-    const baseEndpoint = appUrl ? `${appUrl}/api/campaign` : "/apps/preorder-vote/campaigns";
+    const baseEndpoint = `${appUrl}/api/public/campaigns?shop=${encodeURIComponent(shopDomain)}`;
     const url = campaignId
-      ? `${baseEndpoint}?id=${encodeURIComponent(campaignId)}`
+      ? `${appUrl}/api/campaign?id=${encodeURIComponent(campaignId)}`
       : baseEndpoint;
 
     fetch(url)
@@ -273,11 +274,6 @@
       "id": "image_url",
       "label": "Product Image URL Override (Optional)",
       "info": "Only applies when a specific Campaign ID is entered."
-    },
-    {
-      "type": "text",
-      "id": "app_backend_url",
-      "label": "App Backend URL"
     }
   ]
 }

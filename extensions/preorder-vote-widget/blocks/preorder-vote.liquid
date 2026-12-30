@@ -13,7 +13,7 @@
   data-product-handle="{{ product.handle }}"
   data-product-title="{{ product.title | escape }}"
   data-product-image="{% if product.featured_image %}{{ product.featured_image | image_url: width: 400 }}{% endif %}"
-  data-app-url="{{ block.settings.app_url | escape }}"
+  data-shop-domain="{{ shop.permanent_domain | escape }}"
   style="margin: 12px 0; font-family: inherit;"
 ></div>
 
@@ -22,12 +22,12 @@
     const root = document.getElementById("preorder-vote-root-{{ block.id }}");
     if (!root) return;
 
-    const appUrl = (root.dataset.appUrl || "https://preorder-vote.vercel.app").replace(/\/$/, "");
+    const appUrl = "https://preorder-vote.vercel.app";
+    const shopDomain = root.dataset.shopDomain || (window.Shopify && window.Shopify.shop) || "";
     const productId = root.dataset.productId || "default";
     const handle = root.dataset.productHandle || "default-product";
-    const productTitle = root.dataset.productTitle || "This Drop";
+    const productTitle = root.dataset.productTitle || "";
     const liquidProductImage = root.dataset.productImage || "";
-    const storageKey = `pv_votes_${productId}_${handle}`;
     const PLACEHOLDER_IMG = "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=400&q=80";
 
     function resolveImageUrl(c) {
@@ -298,25 +298,21 @@
       };
     }
 
-    if (appUrl) {
-      const shopDomain = (window.Shopify && window.Shopify.shop) || "";
       fetch(`${appUrl}/api/public/campaigns?shop=${encodeURIComponent(shopDomain)}`)
         .then((r) => r.json())
         .then((data) => {
           const list = (data && Array.isArray(data.campaigns)) ? data.campaigns : [];
+          if (list.length === 0) return;
           const cleanId = String(productId).replace(/^gid:\/\/shopify\/Product\//, "").trim();
           const cleanHandle = String(handle).trim().toLowerCase();
           const matched = list.find((c) => {
             const cId = String(c.productId || "").replace(/^gid:\/\/shopify\/Product\//, "").trim();
             const cHandle = String(c.productHandle || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-");
             return (cleanId && cId === cleanId) || (cleanHandle && cHandle === cleanHandle);
-          }) || list[0] || null;
-          renderWidget(matched);
+          }) || list[0];
+          if (matched) renderWidget(matched);
         })
-        .catch(() => renderWidget(null));
-    } else {
-      renderWidget(null);
-    }
+        .catch((err) => console.error("[Preorder Vote] Failed to load campaigns:", err));
   })();
 </script>
 
@@ -324,13 +320,6 @@
 {
   "name": "Preorder Vote",
   "target": "section",
-  "settings": [
-    {
-      "type": "text",
-      "id": "app_url",
-      "label": "App Backend URL (Optional)",
-      "info": "Leave blank to use localStorage, or paste your app URL for live backend sync."
-    }
-  ]
+  "settings": []
 }
 {% endschema %}
