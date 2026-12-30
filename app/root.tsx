@@ -12,7 +12,12 @@ import polarisStyles from "@shopify/polaris/build/esm/styles.css?url";
 
 export const loader = ({ request }: { request: Request }) => {
   const url = new URL(request.url);
-  const hasShop = url.searchParams.has("shop") || url.searchParams.has("host");
+  const cookie = request.headers.get("Cookie") || "";
+  const cookieShop = cookie.match(/pv_session=([^;]+)/)?.[1];
+  const shop =
+    url.searchParams.get("shop") ||
+    (cookieShop ? decodeURIComponent(cookieShop) : "");
+  const hasShop = Boolean(shop || url.searchParams.has("host"));
   return json({
     apiKey: process.env.SHOPIFY_API_KEY || "57d62966a240cef5174f6a276fe20dd7",
     hasShop,

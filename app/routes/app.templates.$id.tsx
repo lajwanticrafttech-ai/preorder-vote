@@ -1,6 +1,14 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { json, redirect, type ActionFunctionArgs } from "@remix-run/node";
-import { useLoaderData, useNavigate, useParams, useSubmit } from "@remix-run/react";
+import {
+  useActionData,
+  useLoaderData,
+  useNavigate,
+  useParams,
+  useRouteError,
+  useSubmit,
+  isRouteErrorResponse,
+} from "@remix-run/react";
 import {
   createCampaign,
   listCampaigns,
@@ -35,54 +43,68 @@ export const loader = async () => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const formData = await request.formData();
-  const campaignId = String(formData.get("campaignId") || "");
-  const productTitle = String(formData.get("productTitle") || "New Product");
-  const imageUrl = String(formData.get("imageUrl") || "");
-  const description = String(formData.get("description") || "");
-  const templateKey = String(
-    formData.get("templateKey") || "minimalist-free-vote"
-  ) as import("~/config/templates.config").PreviewComponentKey;
-  const templateName = String(
-    formData.get("templateName") || "Minimalist Free Vote Poll"
-  );
-  const moqMatch = description.match(/\d+/);
-  const moqGoal = moqMatch ? Number(moqMatch[0]) : 150;
+  try {
+    const formData = await request.formData();
+    const campaignId = String(formData.get("campaignId") || "");
+    const productTitle = String(formData.get("productTitle") || "New Product");
+    const imageUrl = String(formData.get("imageUrl") || "");
+    const description = String(formData.get("description") || "");
+    const templateKey = String(
+      formData.get("templateKey") || "minimalist-free-vote"
+    ) as import("~/config/templates.config").PreviewComponentKey;
+    const templateName = String(
+      formData.get("templateName") || "Minimalist Free Vote Poll"
+    );
+    const moqMatch = description.match(/\d+/);
+    const moqGoal = moqMatch ? Number(moqMatch[0]) : 150;
 
-  if (campaignId) {
-    await updateCampaign(campaignId, {
-      productTitle,
-      moqGoal,
+    if (campaignId) {
+      await updateCampaign(campaignId, {
+        productTitle,
+        moqGoal,
+      });
+      await updateCampaignLifecycle(campaignId, {
+        isPublished: true,
+        status: "Voting Live",
+      });
+    } else {
+      const slug = productTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      await createCampaign({
+        productId: String(Date.now()),
+        productTitle,
+        productHandle: slug || "upcoming-product",
+        imageUrl,
+        description,
+        templateKey,
+        templateName,
+        status: "Voting Live",
+        isPublished: true,
+        startDate: new Date().toISOString().slice(0, 10),
+        endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+        moqGoal,
+        collectEmail: true,
+        sizes: ["S", "M", "L", "XL"],
+        colors: ["Black", "Olive", "Sand"],
+      });
+    }
+
+    const url = new URL(request.url);
+    const preserved = new URLSearchParams();
+    ["shop", "host", "embedded"].forEach((k) => {
+      const v = url.searchParams.get(k);
+      if (v) preserved.set(k, v);
     });
-    await updateCampaignLifecycle(campaignId, {
-      isPublished: true,
-      status: "Voting Live",
-    });
-  } else {
-    const slug = productTitle
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-    await createCampaign({
-      productId: String(Date.now()),
-      productTitle,
-      productHandle: slug || "upcoming-product",
-      imageUrl,
-      description,
-      templateKey,
-      templateName,
-      status: "Voting Live",
-      isPublished: true,
-      startDate: new Date().toISOString().slice(0, 10),
-      endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-      moqGoal,
-      collectEmail: true,
-      sizes: ["S", "M", "L", "XL"],
-      colors: ["Black", "Olive", "Sand"],
-    });
+    const qs = preserved.toString();
+    return redirect(qs ? `/app/campaigns?${qs}` : "/app/campaigns");
+  } catch (err) {
+    console.error("[app.templates.$id] Save & Publish failed:", err);
+    const message =
+      err instanceof Error ? err.message : "Failed to save & publish campaign.";
+    return json({ ok: false, error: message }, { status: 400 });
   }
-
-  return redirect("/app/campaigns");
 };
 import {
   getTemplateById,
@@ -96,6 +118,7 @@ export default function TemplateDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const submit = useSubmit();
+  const actionData = useActionData<typeof action>();
   const { campaigns } = useLoaderData<typeof loader>();
   const { isTemplateUnlocked } = useMockPlan();
 
@@ -268,6 +291,11 @@ export default function TemplateDetailPage() {
                 <Text as="p" variant="bodySm" tone="subdued">
                   {template.description}
                 </Text>
+                {actionData && "error" in actionData && actionData.error && (
+                  <Banner tone="critical" title="Save & Publish Error">
+                    <p>{actionData.error}</p>
+                  </Banner>
+                )}
               </BlockStack>
 
               <Divider />
@@ -478,6 +506,13 @@ export default function TemplateDetailPage() {
 
 export function ErrorBoundary() {
   const navigate = useNavigate();
+  const error = useRouteError();
+  const message = isRouteErrorResponse(error)
+    ? `${error.status} ${error.statusText}`
+    : error instanceof Error
+      ? error.message
+      : "An unexpected error occurred while loading this template.";
+
   return (
     <Page
       title="Template Preview Error"
@@ -487,10 +522,7 @@ export function ErrorBoundary() {
       }}
     >
       <Banner tone="critical" title="Unable to load template preview">
-        <p>
-          An unexpected error occurred while loading this template. Please
-          return to the Templates Gallery and try again.
-        </p>
+        <p>{message}</p>
       </Banner>
     </Page>
   );
