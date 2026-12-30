@@ -1,5 +1,6 @@
 import React from "react";
 import { PostVoteResults } from "./PostVoteResults";
+import { ProductImageGallery } from "./ProductImageGallery";
 import type { TemplatePreviewProps } from "./types";
 
 import { PLAN_THEMES } from "~/config/themes.config";
@@ -14,6 +15,8 @@ export function VipEarlyAccessTemplate({
   selectedColor,
   email,
   depositAmount,
+  productImage,
+  productImages,
   productName,
   countdownText,
   statusBadge,
@@ -62,12 +65,38 @@ export function VipEarlyAccessTemplate({
         </span>
       </div>
 
-      <div style={{ fontSize: "19px", fontWeight: 800, color: "#ffffff" }}>
-        {productName || "Italian Suede Bomber — VIP Preorder"}
-      </div>
-      <div style={{ fontSize: "13px", color: theme.lightBg, marginTop: "4px" }}>
-        {subtitleText ||
-          "Vote free or reserve your spot with a $5 refundable deposit."}
+      <div
+        style={{
+          display: "flex",
+          gap: "14px",
+          alignItems: "flex-start",
+          marginBottom: "12px",
+          flexWrap: "wrap",
+        }}
+      >
+        {(productImages?.length || productImage) && (
+          <ProductImageGallery
+            images={
+              productImages && productImages.length > 0
+                ? productImages
+                : productImage
+                  ? [productImage]
+                  : []
+            }
+            alt={productName || "VIP Preorder Product"}
+            size={88}
+            borderColor={theme.primary}
+          />
+        )}
+        <div style={{ flex: 1, minWidth: "180px" }}>
+          <div style={{ fontSize: "19px", fontWeight: 800, color: "#ffffff" }}>
+            {productName || "Italian Suede Bomber — VIP Preorder"}
+          </div>
+          <div style={{ fontSize: "13px", color: theme.lightBg, marginTop: "4px" }}>
+            {subtitleText ||
+              "Vote free or reserve your spot with a $5 refundable deposit."}
+          </div>
+        </div>
       </div>
 
       <div
