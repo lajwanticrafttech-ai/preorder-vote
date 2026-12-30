@@ -67,7 +67,7 @@ export function VipEarlyAccessTemplate({
       </div>
       <div style={{ fontSize: "13px", color: theme.lightBg, marginTop: "4px" }}>
         {subtitleText ||
-          "Vote free or reserve your spot with a $5 refundable deposit. Share to unlock 15% off & early access."}
+          "Vote free or reserve your spot with a $5 refundable deposit."}
       </div>
 
       <div
@@ -190,59 +190,6 @@ export function VipEarlyAccessTemplate({
         >
           {hasVoted ? "VIP Unlocked ✓" : "Vote & Unlock VIP"}
         </button>
-      </div>
-
-      <div
-        style={{
-          marginTop: "12px",
-          padding: "10px 12px",
-          borderRadius: "8px",
-          backgroundColor: "rgba(250, 204, 21, 0.14)",
-          border: `1px solid ${theme.accent}`,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "8px",
-          fontSize: "12px",
-          color: "#FEF3C7",
-        }}
-      >
-        <span>
-          🎁 <strong>Share with 2 friends &rarr; Get 15% Off + Priority Early Access</strong>
-        </span>
-        <div style={{ display: "flex", gap: "6px" }}>
-          <button
-            type="button"
-            style={{
-              padding: "4px 8px",
-              borderRadius: "6px",
-              border: `1px solid ${theme.accent}`,
-              backgroundColor: theme.accent,
-              color: theme.darkBg,
-              fontSize: "11px",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            Copy Referral Link
-          </button>
-          <button
-            type="button"
-            style={{
-              padding: "4px 8px",
-              borderRadius: "6px",
-              border: `1px solid ${theme.accent}`,
-              backgroundColor: "transparent",
-              color: theme.accent,
-              fontSize: "11px",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            Share on WhatsApp
-          </button>
-        </div>
       </div>
 
       <PostVoteResults

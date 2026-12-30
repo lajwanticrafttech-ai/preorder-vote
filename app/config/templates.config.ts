@@ -246,7 +246,7 @@ export const TEMPLATES_REGISTRY: TemplateConfig[] = [
       countdownText: "Closes in 18h : 42m",
       statusBadge: "VIP EARLY ACCESS",
       subtitleText:
-        "Vote free or reserve your spot with a $5 refundable deposit. Share to unlock 15% off & early access.",
+        "Vote free or reserve your spot with a $5 refundable deposit.",
       imageUrl: "https://images.unsplash.com/photo-1544923246-77307dd654cb?auto=format&fit=crop&w=400&q=80",
     },
     defaultMockVotes: {
