@@ -142,6 +142,15 @@ export default function TemplateDetailPage() {
   const [selectedColor, setSelectedColor] = useState("Black");
   const [email, setEmail] = useState("");
   const [depositAmount, setDepositAmount] = useState<0 | 5 | 10>(0);
+  const [matrixSizes, setMatrixSizes] = useState<
+    { label: string; votes: number }[]
+  >([]);
+  const [matrixColors, setMatrixColors] = useState<
+    { label: string; hex: string; votes: number }[]
+  >([]);
+  const [newSizeLabel, setNewSizeLabel] = useState("");
+  const [newColorLabel, setNewColorLabel] = useState("");
+  const [newColorHex, setNewColorHex] = useState("#111827");
   const [productImages, setProductImages] = useState<string[]>(
     template?.defaultPreview.imageUrl ? [template.defaultPreview.imageUrl] : []
   );
@@ -179,6 +188,33 @@ export default function TemplateDetailPage() {
     }
     setProductImages(initialImages);
     setNewImageUrl("");
+
+    const defaultSizes = template.defaultMockVotes.variants
+      .filter((v) => v.group === "size")
+      .map((v) => ({ label: v.label, votes: v.votes }));
+    const defaultColors = template.defaultMockVotes.variants
+      .filter((v) => v.group === "color")
+      .map((v, i) => ({
+        label: v.label,
+        hex: ["#111827", "#4d7c0f", "#d6d3d1"][i % 3],
+        votes: v.votes,
+      }));
+    let initialSizes = defaultSizes;
+    let initialColors = defaultColors;
+    try {
+      const savedMatrix = window.localStorage.getItem(
+        `preorder_vote_template_matrix_${template.id}`
+      );
+      if (savedMatrix) {
+        const parsed = JSON.parse(savedMatrix);
+        if (Array.isArray(parsed.sizes)) initialSizes = parsed.sizes;
+        if (Array.isArray(parsed.colors)) initialColors = parsed.colors;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    setMatrixSizes(initialSizes);
+    setMatrixColors(initialColors);
     setProductName(template.defaultPreview.productName);
     setCountdownText(template.defaultPreview.countdownText);
     setStatusBadge(template.defaultPreview.statusBadge);
@@ -204,25 +240,47 @@ export default function TemplateDetailPage() {
   );
   const [useModalOpen, setUseModalOpen] = useState(false);
 
+  useEffect(() => {
+    if (!template) return;
+    try {
+      window.localStorage.setItem(
+        `preorder_vote_template_matrix_${template.id}`,
+        JSON.stringify({ sizes: matrixSizes, colors: matrixColors })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [matrixSizes, matrixColors, template]);
+
   const computedStats: MockVoteStats = useMemo(() => {
     if (!template) {
       return { totalVotes: 0, moqGoal: 100, variants: [] };
     }
     const base = template.defaultMockVotes;
-    const variants = base.variants.map((v) => {
-      const added = extraVotes.filter(
-        (ev) =>
-          (v.group === "size" && ev.size === v.label) ||
-          (v.group === "color" && ev.color === v.label)
-      ).length;
-      return { ...v, votes: v.votes + added };
-    });
+    const sizeVariants = matrixSizes.map((s) => ({
+      id: `size-${s.label.toLowerCase()}`,
+      label: s.label,
+      group: "size" as const,
+      votes:
+        s.votes +
+        extraVotes.filter((ev) => ev.size === s.label).length,
+    }));
+    const colorVariants = matrixColors.map((c) => ({
+      id: `color-${c.label.toLowerCase()}`,
+      label: c.label,
+      group: "color" as const,
+      votes:
+        c.votes +
+        extraVotes.filter((ev) => ev.color === c.label).length,
+    }));
+    const totalBase =
+      sizeVariants.reduce((sum, v) => sum + v.votes, 0) || base.totalVotes;
     return {
-      totalVotes: base.totalVotes + extraVotes.length,
+      totalVotes: totalBase,
       moqGoal: base.moqGoal,
-      variants,
+      variants: [...sizeVariants, ...colorVariants],
     };
-  }, [template, extraVotes]);
+  }, [template, matrixSizes, matrixColors, extraVotes]);
 
   if (!template) {
     return (
@@ -270,9 +328,26 @@ export default function TemplateDetailPage() {
       window.localStorage.removeItem(
         `preorder_vote_template_images_${template.id}`
       );
+      window.localStorage.removeItem(
+        `preorder_vote_template_matrix_${template.id}`
+      );
     } catch {
       // Ignore storage errors
     }
+    setMatrixSizes(
+      template.defaultMockVotes.variants
+        .filter((v) => v.group === "size")
+        .map((v) => ({ label: v.label, votes: v.votes }))
+    );
+    setMatrixColors(
+      template.defaultMockVotes.variants
+        .filter((v) => v.group === "color")
+        .map((v, i) => ({
+          label: v.label,
+          hex: ["#111827", "#4d7c0f", "#d6d3d1"][i % 3],
+          votes: v.votes,
+        }))
+    );
     setHasVoted(false);
     setExtraVotes([]);
     setEmail("");
@@ -351,6 +426,160 @@ export default function TemplateDetailPage() {
                 )}
               </BlockStack>
 
+              <BlockStack gap="200">
+                <Text as="h3" variant="headingSm">
+                  Custom Size &amp; Variant Matrix (Local Preview)
+                </Text>
+                <InlineStack gap="200" wrap blockAlign="end">
+                  <div style={{ width: "140px" }}>
+                    <TextField
+                      label="Add Size"
+                      value={newSizeLabel}
+                      onChange={setNewSizeLabel}
+                      placeholder="e.g. XXL"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <Button
+                    size="slim"
+                    onClick={() => {
+                      const lbl = newSizeLabel.trim();
+                      if (!lbl) return;
+                      setMatrixSizes((prev) => [
+                        ...prev,
+                        { label: lbl, votes: 10 },
+                      ]);
+                      setNewSizeLabel("");
+                    }}
+                  >
+                    + Add Size
+                  </Button>
+                  <div style={{ width: "140px" }}>
+                    <TextField
+                      label="Add Color"
+                      value={newColorLabel}
+                      onChange={setNewColorLabel}
+                      placeholder="e.g. Navy"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <input
+                    type="color"
+                    value={newColorHex}
+                    onChange={(e) => setNewColorHex(e.target.value)}
+                    style={{ width: "34px", height: "34px", border: "none" }}
+                  />
+                  <Button
+                    size="slim"
+                    onClick={() => {
+                      const lbl = newColorLabel.trim();
+                      if (!lbl) return;
+                      setMatrixColors((prev) => [
+                        ...prev,
+                        { label: lbl, hex: newColorHex, votes: 10 },
+                      ]);
+                      setNewColorLabel("");
+                    }}
+                  >
+                    + Add Color
+                  </Button>
+                </InlineStack>
+
+                <InlineStack gap="200" wrap>
+                  {matrixSizes.map((s, idx) => (
+                    <div
+                      key={`${s.label}-${idx}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 8px",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: "6px",
+                        background: "#fff",
+                        fontSize: "12px",
+                      }}
+                    >
+                      <strong>{s.label}</strong>
+                      <input
+                        type="number"
+                        value={s.votes}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value || 0));
+                          setMatrixSizes((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, votes: val } : item
+                            )
+                          );
+                        }}
+                        style={{ width: "52px", fontSize: "12px" }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMatrixSizes((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        style={{ color: "#DC2626", cursor: "pointer" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  {matrixColors.map((c, idx) => (
+                    <div
+                      key={`${c.label}-${idx}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 8px",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: "6px",
+                        background: "#fff",
+                        fontSize: "12px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "10px",
+                          height: "10px",
+                          borderRadius: "999px",
+                          backgroundColor: c.hex,
+                          border: "1px solid #9ca3af",
+                        }}
+                      />
+                      <strong>{c.label}</strong>
+                      <input
+                        type="number"
+                        value={c.votes}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value || 0));
+                          setMatrixColors((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, votes: val } : item
+                            )
+                          );
+                        }}
+                        style={{ width: "52px", fontSize: "12px" }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMatrixColors((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        style={{ color: "#DC2626", cursor: "pointer" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </InlineStack>
+              </BlockStack>
+
               <Divider />
 
               <InlineStack align="space-between" blockAlign="center" wrap gap="200">
@@ -366,6 +595,9 @@ export default function TemplateDetailPage() {
                     onClick={() => setHasVoted(true)}
                   >
                     After Voting (Reveal Percentages)
+                  </Button>
+                  <Button variant="secondary" onClick={handleSubmitVote}>
+                    Simulate Vote
                   </Button>
                   <Button variant="tertiary" onClick={handleResetPreview}>
                     Reset Preview
@@ -607,6 +839,160 @@ export default function TemplateDetailPage() {
                 />
               </div>
 
+              <BlockStack gap="200">
+                <Text as="h3" variant="headingSm">
+                  Custom Size &amp; Variant Matrix (Local Preview)
+                </Text>
+                <InlineStack gap="200" wrap blockAlign="end">
+                  <div style={{ width: "140px" }}>
+                    <TextField
+                      label="Add Size"
+                      value={newSizeLabel}
+                      onChange={setNewSizeLabel}
+                      placeholder="e.g. XXL"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <Button
+                    size="slim"
+                    onClick={() => {
+                      const lbl = newSizeLabel.trim();
+                      if (!lbl) return;
+                      setMatrixSizes((prev) => [
+                        ...prev,
+                        { label: lbl, votes: 10 },
+                      ]);
+                      setNewSizeLabel("");
+                    }}
+                  >
+                    + Add Size
+                  </Button>
+                  <div style={{ width: "140px" }}>
+                    <TextField
+                      label="Add Color"
+                      value={newColorLabel}
+                      onChange={setNewColorLabel}
+                      placeholder="e.g. Navy"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <input
+                    type="color"
+                    value={newColorHex}
+                    onChange={(e) => setNewColorHex(e.target.value)}
+                    style={{ width: "34px", height: "34px", border: "none" }}
+                  />
+                  <Button
+                    size="slim"
+                    onClick={() => {
+                      const lbl = newColorLabel.trim();
+                      if (!lbl) return;
+                      setMatrixColors((prev) => [
+                        ...prev,
+                        { label: lbl, hex: newColorHex, votes: 10 },
+                      ]);
+                      setNewColorLabel("");
+                    }}
+                  >
+                    + Add Color
+                  </Button>
+                </InlineStack>
+
+                <InlineStack gap="200" wrap>
+                  {matrixSizes.map((s, idx) => (
+                    <div
+                      key={`${s.label}-${idx}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 8px",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: "6px",
+                        background: "#fff",
+                        fontSize: "12px",
+                      }}
+                    >
+                      <strong>{s.label}</strong>
+                      <input
+                        type="number"
+                        value={s.votes}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value || 0));
+                          setMatrixSizes((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, votes: val } : item
+                            )
+                          );
+                        }}
+                        style={{ width: "52px", fontSize: "12px" }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMatrixSizes((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        style={{ color: "#DC2626", cursor: "pointer" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  {matrixColors.map((c, idx) => (
+                    <div
+                      key={`${c.label}-${idx}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 8px",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: "6px",
+                        background: "#fff",
+                        fontSize: "12px",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "10px",
+                          height: "10px",
+                          borderRadius: "999px",
+                          backgroundColor: c.hex,
+                          border: "1px solid #9ca3af",
+                        }}
+                      />
+                      <strong>{c.label}</strong>
+                      <input
+                        type="number"
+                        value={c.votes}
+                        onChange={(e) => {
+                          const val = Math.max(0, Number(e.target.value || 0));
+                          setMatrixColors((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, votes: val } : item
+                            )
+                          );
+                        }}
+                        style={{ width: "52px", fontSize: "12px" }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMatrixColors((prev) =>
+                            prev.filter((_, i) => i !== idx)
+                          )
+                        }
+                        style={{ color: "#DC2626", cursor: "pointer" }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </InlineStack>
+              </BlockStack>
+
               <Divider />
 
               <div
@@ -635,6 +1021,11 @@ export default function TemplateDetailPage() {
                     depositAmount={depositAmount}
                     productImage={productImage}
                     productImages={productImages}
+                    customSizes={matrixSizes.map((s) => s.label)}
+                    customColors={matrixColors.map((c) => ({
+                      label: c.label,
+                      hex: c.hex,
+                    }))}
                     productName={productName}
                     countdownText={countdownText}
                     statusBadge={statusBadge}

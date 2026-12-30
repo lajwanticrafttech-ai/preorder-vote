@@ -20,6 +20,8 @@ export function VariantDemandGridTemplate({
   email,
   productImage,
   productImages,
+  customSizes,
+  customColors,
   productName,
   countdownText,
   statusBadge,
@@ -128,8 +130,8 @@ export function VariantDemandGridTemplate({
         >
           Colorway: {selectedColor}
         </div>
-        <div style={{ display: "flex", gap: "10px" }}>
-          {COLORS.map((c) => {
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          {(customColors && customColors.length > 0 ? customColors : COLORS).map((c) => {
             const active = selectedColor === c.label;
             return (
               <button
@@ -176,8 +178,8 @@ export function VariantDemandGridTemplate({
         >
           Size: {selectedSize}
         </div>
-        <div style={{ display: "flex", gap: "8px" }}>
-          {SIZES.map((size) => {
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {(customSizes && customSizes.length > 0 ? customSizes : SIZES).map((size) => {
             const active = selectedSize === size;
             return (
               <button
