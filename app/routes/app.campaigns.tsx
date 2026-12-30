@@ -37,11 +37,16 @@ import {
 import { useMockPlan } from "~/hooks/useMockPlan";
 
 export const loader = async () => {
-  const [campaigns, suggestions] = await Promise.all([
-    listCampaigns(),
-    listCustomerSuggestions(),
-  ]);
-  return json({ campaigns, suggestions });
+  try {
+    const [campaigns, suggestions] = await Promise.all([
+      listCampaigns(),
+      listCustomerSuggestions(),
+    ]);
+    return json({ campaigns, suggestions });
+  } catch (err) {
+    console.error("[app.campaigns] Failed to load campaigns:", err);
+    return json({ campaigns: [], suggestions: [] });
+  }
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -800,6 +805,26 @@ export default function CampaignsPage() {
           </BlockStack>
         </Modal.Section>
       </Modal>
+    </Page>
+  );
+}
+
+export function ErrorBoundary() {
+  const navigate = useNavigate();
+  return (
+    <Page
+      title="Campaigns & Lifecycle"
+      backAction={{
+        content: "Templates Gallery",
+        onAction: () => navigate("/app/templates"),
+      }}
+    >
+      <Banner tone="critical" title="Unable to load campaigns">
+        <p>
+          An unexpected error occurred while loading your campaigns. Please try
+          again or return to the Templates Gallery.
+        </p>
+      </Banner>
     </Page>
   );
 }
