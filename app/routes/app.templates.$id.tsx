@@ -62,6 +62,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const messagePlaceholder = String(
       formData.get("messagePlaceholder") || "Any color, fit, or fabric suggestions?"
     );
+    const countdownEnabled = formData.get("countdownEnabled") === "true";
+    const variantBreakdown = formData.get("variantBreakdown") === "true";
+    const automatedEmails = formData.get("automatedEmails") === "true";
+    const depositEnabled = formData.get("depositEnabled") === "true";
+    const depositAmount = Number(formData.get("depositAmount") || 5);
+    const referralEnabled = formData.get("referralEnabled") === "true";
+    const klaviyoEnabled = formData.get("klaviyoEnabled") === "true";
+    const whiteLabelUi = formData.get("whiteLabelUi") === "true";
     const templateKey = String(
       formData.get("templateKey") || "minimalist-free-vote"
     ) as import("~/config/templates.config").PreviewComponentKey;
@@ -79,6 +87,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         moqGoal,
         messageFieldEnabled,
         messagePlaceholder,
+        countdownEnabled,
+        variantBreakdown,
+        automatedEmails,
+        depositEnabled,
+        depositAmount,
+        referralEnabled,
+        klaviyoEnabled,
+        whiteLabelUi,
       });
       await updateCampaignLifecycle(campaignId, {
         isPublished: true,
@@ -106,6 +122,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         collectEmail: true,
         messageFieldEnabled,
         messagePlaceholder,
+        countdownEnabled,
+        variantBreakdown,
+        automatedEmails,
+        depositEnabled,
+        depositAmount,
+        referralEnabled,
+        klaviyoEnabled,
+        whiteLabelUi,
         sizes: ["S", "M", "L", "XL"],
         colors: ["Black", "Olive", "Sand"],
       });
@@ -132,6 +156,7 @@ import {
   type MockVoteStats,
 } from "~/config/templates.config";
 import { PLAN_LABELS, useMockPlan } from "~/context/MockPlanContext";
+import { hasPlanFeature } from "~/utils/plans";
 import { TemplatePreviewRenderer } from "~/components/templates/TemplatePreviewRenderer";
 
 export default function TemplateDetailPage() {
@@ -141,7 +166,8 @@ export default function TemplateDetailPage() {
   const actionData = useActionData<typeof action>();
   const { campaigns } = useLoaderData<typeof loader>();
   const { activePlan, isTemplateUnlocked } = useMockPlan();
-  const isPro = activePlan === "pro";
+  const isPro = hasPlanFeature(activePlan, "customMessageField");
+  const isGrowthOrPro = hasPlanFeature(activePlan, "countdownTimers");
 
   const template = getTemplateById(id) ?? TEMPLATES_REGISTRY[0];
   const [selectedCampaignId, setSelectedCampaignId] = useState("");
@@ -173,6 +199,14 @@ export default function TemplateDetailPage() {
   const [messagePlaceholder, setMessagePlaceholder] = useState(
     "Any color, fit, or fabric suggestions?"
   );
+  const [countdownEnabled, setCountdownEnabled] = useState(false);
+  const [variantBreakdown, setVariantBreakdown] = useState(false);
+  const [automatedEmails, setAutomatedEmails] = useState(false);
+  const [depositEnabled, setDepositEnabled] = useState(false);
+  const [depositAmountState, setDepositAmountState] = useState<5 | 10>(5);
+  const [referralEnabled, setReferralEnabled] = useState(false);
+  const [klaviyoEnabled, setKlaviyoEnabled] = useState(false);
+  const [whiteLabelUi, setWhiteLabelUi] = useState(false);
 
   useEffect(() => {
     if (!template) return;
@@ -273,6 +307,14 @@ export default function TemplateDetailPage() {
     fd.append("description", subtitleText);
     fd.append("messageFieldEnabled", String(isPro && messageFieldEnabled));
     fd.append("messagePlaceholder", messagePlaceholder);
+    fd.append("countdownEnabled", String(isGrowthOrPro && countdownEnabled));
+    fd.append("variantBreakdown", String(isGrowthOrPro && variantBreakdown));
+    fd.append("automatedEmails", String(isGrowthOrPro && automatedEmails));
+    fd.append("depositEnabled", String(isPro && depositEnabled));
+    fd.append("depositAmount", String(depositAmountState));
+    fd.append("referralEnabled", String(isPro && referralEnabled));
+    fd.append("klaviyoEnabled", String(isPro && klaviyoEnabled));
+    fd.append("whiteLabelUi", String(isPro && whiteLabelUi));
     fd.append("templateKey", template.previewComponentKey);
     fd.append("templateName", template.name);
     submit(fd, { method: "post" });
@@ -628,6 +670,52 @@ export default function TemplateDetailPage() {
                   padding: "12px 14px",
                   borderRadius: "8px",
                   border: "1px solid #E5E7EB",
+                  backgroundColor: isGrowthOrPro ? "#EFF6FF" : "#F9FAFB",
+                }}
+              >
+                <BlockStack gap="200">
+                  <InlineStack align="space-between" blockAlign="center">
+                    <InlineStack gap="200" blockAlign="center">
+                      <Text as="span" variant="headingSm">
+                        Growth Features
+                      </Text>
+                      <Badge tone="info">Growth Plan</Badge>
+                    </InlineStack>
+                    {!isGrowthOrPro && (
+                      <Button
+                        size="slim"
+                        onClick={() => navigate("/app/pricing")}
+                      >
+                        🔒 Upgrade to Growth to unlock
+                      </Button>
+                    )}
+                  </InlineStack>
+                  <Checkbox
+                    label="Enable Countdown Timer"
+                    checked={isGrowthOrPro && countdownEnabled}
+                    disabled={!isGrowthOrPro}
+                    onChange={setCountdownEnabled}
+                  />
+                  <Checkbox
+                    label="Enable Size & Color Variant Breakdown"
+                    checked={isGrowthOrPro && variantBreakdown}
+                    disabled={!isGrowthOrPro}
+                    onChange={setVariantBreakdown}
+                  />
+                  <Checkbox
+                    label="Enable Automated Goal Met / Goal Missed Emails"
+                    checked={isGrowthOrPro && automatedEmails}
+                    disabled={!isGrowthOrPro}
+                    onChange={setAutomatedEmails}
+                  />
+                </BlockStack>
+              </div>
+
+              <div
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: "8px",
+                  border: "1px solid #E5E7EB",
                   backgroundColor: isPro ? "#FAF5FF" : "#F9FAFB",
                 }}
               >
@@ -635,7 +723,7 @@ export default function TemplateDetailPage() {
                   <InlineStack align="space-between" blockAlign="center">
                     <InlineStack gap="200" blockAlign="center">
                       <Text as="span" variant="headingSm">
-                        Custom Message Field
+                        Pro Features
                       </Text>
                       <Badge tone="attention">Pro Plan</Badge>
                     </InlineStack>
@@ -649,7 +737,7 @@ export default function TemplateDetailPage() {
                     )}
                   </InlineStack>
                   <Checkbox
-                    label="Enable customer suggestion / message box on storefront"
+                    label="Enable Custom Message Field on storefront"
                     checked={isPro && messageFieldEnabled}
                     disabled={!isPro}
                     onChange={setMessageFieldEnabled}
@@ -660,6 +748,48 @@ export default function TemplateDetailPage() {
                     onChange={setMessagePlaceholder}
                     disabled={!isPro || !messageFieldEnabled}
                     autoComplete="off"
+                  />
+                  <Checkbox
+                    label="Enable Refundable Deposit ($5 / $10)"
+                    checked={isPro && depositEnabled}
+                    disabled={!isPro}
+                    onChange={setDepositEnabled}
+                  />
+                  {isPro && depositEnabled && (
+                    <InlineStack gap="200">
+                      <Button
+                        size="slim"
+                        variant={depositAmountState === 5 ? "primary" : "secondary"}
+                        onClick={() => setDepositAmountState(5)}
+                      >
+                        $5 Deposit
+                      </Button>
+                      <Button
+                        size="slim"
+                        variant={depositAmountState === 10 ? "primary" : "secondary"}
+                        onClick={() => setDepositAmountState(10)}
+                      >
+                        $10 Deposit
+                      </Button>
+                    </InlineStack>
+                  )}
+                  <Checkbox
+                    label="Enable Referral / Viral Share Prompt"
+                    checked={isPro && referralEnabled}
+                    disabled={!isPro}
+                    onChange={setReferralEnabled}
+                  />
+                  <Checkbox
+                    label="Enable Klaviyo / SMS Integration"
+                    checked={isPro && klaviyoEnabled}
+                    disabled={!isPro}
+                    onChange={setKlaviyoEnabled}
+                  />
+                  <Checkbox
+                    label='White-label Storefront UI (Hide "Powered by Preorder Vote")'
+                    checked={isPro && whiteLabelUi}
+                    disabled={!isPro}
+                    onChange={setWhiteLabelUi}
                   />
                 </BlockStack>
               </div>

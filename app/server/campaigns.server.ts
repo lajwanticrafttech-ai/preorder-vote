@@ -40,6 +40,14 @@ export interface CampaignRecord {
   collectEmail: boolean;
   messageFieldEnabled?: boolean;
   messagePlaceholder?: string;
+  countdownEnabled?: boolean;
+  variantBreakdown?: boolean;
+  automatedEmails?: boolean;
+  depositEnabled?: boolean;
+  depositAmount?: number;
+  referralEnabled?: boolean;
+  klaviyoEnabled?: boolean;
+  whiteLabelUi?: boolean;
   sizes: string[];
   colors: string[];
   totalVotes: number;
@@ -81,6 +89,14 @@ function mapCampaignToRecord(
     collectEmail: boolean;
     messageFieldEnabled: boolean;
     messagePlaceholder: string;
+    countdownEnabled: boolean;
+    variantBreakdown: boolean;
+    automatedEmails: boolean;
+    depositEnabled: boolean;
+    depositAmount: number;
+    referralEnabled: boolean;
+    klaviyoEnabled: boolean;
+    whiteLabelUi: boolean;
     sizesJson: string;
     colorsJson: string;
   },
@@ -122,6 +138,14 @@ function mapCampaignToRecord(
     collectEmail: c.collectEmail,
     messageFieldEnabled: c.messageFieldEnabled,
     messagePlaceholder: c.messagePlaceholder,
+    countdownEnabled: c.countdownEnabled,
+    variantBreakdown: c.variantBreakdown,
+    automatedEmails: c.automatedEmails,
+    depositEnabled: c.depositEnabled,
+    depositAmount: c.depositAmount,
+    referralEnabled: c.referralEnabled,
+    klaviyoEnabled: c.klaviyoEnabled,
+    whiteLabelUi: c.whiteLabelUi,
     sizes,
     colors,
     totalVotes: votes.length,
@@ -193,6 +217,14 @@ export async function createCampaign(input: {
   collectEmail: boolean;
   messageFieldEnabled?: boolean;
   messagePlaceholder?: string;
+  countdownEnabled?: boolean;
+  variantBreakdown?: boolean;
+  automatedEmails?: boolean;
+  depositEnabled?: boolean;
+  depositAmount?: number;
+  referralEnabled?: boolean;
+  klaviyoEnabled?: boolean;
+  whiteLabelUi?: boolean;
   sizes: string[];
   colors: string[];
 }): Promise<CampaignRecord> {
@@ -223,6 +255,14 @@ export async function createCampaign(input: {
       messageFieldEnabled: input.messageFieldEnabled ?? false,
       messagePlaceholder:
         input.messagePlaceholder || "Any color, fit, or fabric suggestions?",
+      countdownEnabled: input.countdownEnabled ?? false,
+      variantBreakdown: input.variantBreakdown ?? false,
+      automatedEmails: input.automatedEmails ?? false,
+      depositEnabled: input.depositEnabled ?? false,
+      depositAmount: input.depositAmount ?? 5,
+      referralEnabled: input.referralEnabled ?? false,
+      klaviyoEnabled: input.klaviyoEnabled ?? false,
+      whiteLabelUi: input.whiteLabelUi ?? false,
       sizesJson: JSON.stringify(input.sizes),
       colorsJson: JSON.stringify(input.colors),
     },
@@ -244,6 +284,14 @@ export async function updateCampaign(
     collectEmail?: boolean;
     messageFieldEnabled?: boolean;
     messagePlaceholder?: string;
+    countdownEnabled?: boolean;
+    variantBreakdown?: boolean;
+    automatedEmails?: boolean;
+    depositEnabled?: boolean;
+    depositAmount?: number;
+    referralEnabled?: boolean;
+    klaviyoEnabled?: boolean;
+    whiteLabelUi?: boolean;
   }
 ): Promise<CampaignRecord | undefined> {
   const updated = await prisma.campaign.update({
