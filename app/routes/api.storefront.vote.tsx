@@ -25,6 +25,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       size?: string;
       color?: string;
       email?: string;
+      message?: string;
+      suggestion?: string;
     };
 
     if (!body.campaignId) {
@@ -47,6 +49,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       size: body.size,
       color: body.color,
       email: body.email,
+      suggestion: body.suggestion || body.message || "",
     });
 
     if (!result.ok || !result.campaign) {

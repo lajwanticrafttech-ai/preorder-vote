@@ -30,6 +30,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         templateKey: c.templateKey,
         sizes: c.sizes,
         colors: c.colors,
+        messageFieldEnabled: c.messageFieldEnabled,
+        messagePlaceholder: c.messagePlaceholder,
         totalVotes: c.totalVotes,
         sizeVotes: c.sizeVotes,
         colorVotes: c.colorVotes,

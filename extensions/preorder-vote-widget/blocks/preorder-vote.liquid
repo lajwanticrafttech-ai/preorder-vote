@@ -71,6 +71,7 @@
             Submit Free Vote
           </button>
         </div>
+        ${c.messageFieldEnabled ? `<textarea id="pv-msg-${uid}" rows="2" placeholder="${(c.messagePlaceholder || "Any color, fit, or fabric suggestions?").replace(/"/g, "&quot;")}" style="width:100%;box-sizing:border-box;padding:8px 12px;border-radius:8px;border:1px solid #BBF7D0;background:#FFFFFF;font-size:12px;margin-bottom:8px;resize:vertical;"></textarea>` : ""}
         <div id="pv-error-${uid}" style="display:none;font-size:12px;color:#DC2626;margin-bottom:10px;"></div>
 
         <div id="pv-results-${uid}" style="padding:12px;border-radius:8px;border:1px dashed #BBF7D0;background:#FFFFFF;text-align:center;">
@@ -122,7 +123,9 @@
 
       submitBtn.onclick = () => {
         const emailEl = card.querySelector(`#pv-email-${uid}`);
+        const msgEl = card.querySelector(`#pv-msg-${uid}`);
         const email = emailEl ? emailEl.value.trim() : "";
+        const suggestion = msgEl ? msgEl.value.trim() : "";
         if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
           if (errorEl) {
             errorEl.textContent = "Please enter a valid email address to submit your vote.";
@@ -143,6 +146,7 @@
             campaignId: cid,
             size: selectedSize,
             email,
+            suggestion,
           }),
         })
           .then(async (r) => {

@@ -30,6 +30,7 @@ import {
   Divider,
   TextField,
   Select,
+  Checkbox,
 } from "@shopify/polaris";
 
 export const loader = async () => {
@@ -57,6 +58,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
     const primaryImage = images[0] || imageUrl || "";
     const description = String(formData.get("description") || "");
+    const messageFieldEnabled = formData.get("messageFieldEnabled") === "true";
+    const messagePlaceholder = String(
+      formData.get("messagePlaceholder") || "Any color, fit, or fabric suggestions?"
+    );
     const templateKey = String(
       formData.get("templateKey") || "minimalist-free-vote"
     ) as import("~/config/templates.config").PreviewComponentKey;
@@ -72,6 +77,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         imageUrl: primaryImage,
         imagesJson: JSON.stringify(images),
         moqGoal,
+        messageFieldEnabled,
+        messagePlaceholder,
       });
       await updateCampaignLifecycle(campaignId, {
         isPublished: true,
@@ -97,6 +104,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         endDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
         moqGoal,
         collectEmail: true,
+        messageFieldEnabled,
+        messagePlaceholder,
         sizes: ["S", "M", "L", "XL"],
         colors: ["Black", "Olive", "Sand"],
       });
@@ -131,7 +140,8 @@ export default function TemplateDetailPage() {
   const submit = useSubmit();
   const actionData = useActionData<typeof action>();
   const { campaigns } = useLoaderData<typeof loader>();
-  const { isTemplateUnlocked } = useMockPlan();
+  const { activePlan, isTemplateUnlocked } = useMockPlan();
+  const isPro = activePlan === "pro";
 
   const template = getTemplateById(id) ?? TEMPLATES_REGISTRY[0];
   const [selectedCampaignId, setSelectedCampaignId] = useState("");
@@ -158,6 +168,10 @@ export default function TemplateDetailPage() {
   );
   const [subtitleText, setSubtitleText] = useState(
     template?.defaultPreview.subtitleText || ""
+  );
+  const [messageFieldEnabled, setMessageFieldEnabled] = useState(false);
+  const [messagePlaceholder, setMessagePlaceholder] = useState(
+    "Any color, fit, or fabric suggestions?"
   );
 
   useEffect(() => {
@@ -257,6 +271,8 @@ export default function TemplateDetailPage() {
     fd.append("imageUrl", productImages[0] || "");
     fd.append("imagesJson", JSON.stringify(productImages));
     fd.append("description", subtitleText);
+    fd.append("messageFieldEnabled", String(isPro && messageFieldEnabled));
+    fd.append("messagePlaceholder", messagePlaceholder);
     fd.append("templateKey", template.previewComponentKey);
     fd.append("templateName", template.name);
     submit(fd, { method: "post" });
@@ -605,6 +621,47 @@ export default function TemplateDetailPage() {
                   onChange={setSubtitleText}
                   autoComplete="off"
                 />
+              </div>
+
+              <div
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: "8px",
+                  border: "1px solid #E5E7EB",
+                  backgroundColor: isPro ? "#FAF5FF" : "#F9FAFB",
+                }}
+              >
+                <BlockStack gap="200">
+                  <InlineStack align="space-between" blockAlign="center">
+                    <InlineStack gap="200" blockAlign="center">
+                      <Text as="span" variant="headingSm">
+                        Custom Message Field
+                      </Text>
+                      <Badge tone="attention">Pro Plan</Badge>
+                    </InlineStack>
+                    {!isPro && (
+                      <Button
+                        size="slim"
+                        onClick={() => navigate("/app/pricing")}
+                      >
+                        🔒 Upgrade to Pro to unlock
+                      </Button>
+                    )}
+                  </InlineStack>
+                  <Checkbox
+                    label="Enable customer suggestion / message box on storefront"
+                    checked={isPro && messageFieldEnabled}
+                    disabled={!isPro}
+                    onChange={setMessageFieldEnabled}
+                  />
+                  <TextField
+                    label="Message Placeholder"
+                    value={messagePlaceholder}
+                    onChange={setMessagePlaceholder}
+                    disabled={!isPro || !messageFieldEnabled}
+                    autoComplete="off"
+                  />
+                </BlockStack>
               </div>
 
               <Divider />

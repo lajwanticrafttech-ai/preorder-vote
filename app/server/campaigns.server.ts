@@ -38,6 +38,8 @@ export interface CampaignRecord {
   endDate: string;
   moqGoal: number;
   collectEmail: boolean;
+  messageFieldEnabled?: boolean;
+  messagePlaceholder?: string;
   sizes: string[];
   colors: string[];
   totalVotes: number;
@@ -77,6 +79,8 @@ function mapCampaignToRecord(
     endDate: string;
     moqGoal: number;
     collectEmail: boolean;
+    messageFieldEnabled: boolean;
+    messagePlaceholder: string;
     sizesJson: string;
     colorsJson: string;
   },
@@ -116,6 +120,8 @@ function mapCampaignToRecord(
     endDate: c.endDate,
     moqGoal: c.moqGoal,
     collectEmail: c.collectEmail,
+    messageFieldEnabled: c.messageFieldEnabled,
+    messagePlaceholder: c.messagePlaceholder,
     sizes,
     colors,
     totalVotes: votes.length,
@@ -185,6 +191,8 @@ export async function createCampaign(input: {
   endDate: string;
   moqGoal: number;
   collectEmail: boolean;
+  messageFieldEnabled?: boolean;
+  messagePlaceholder?: string;
   sizes: string[];
   colors: string[];
 }): Promise<CampaignRecord> {
@@ -212,6 +220,9 @@ export async function createCampaign(input: {
       endDate: input.endDate,
       moqGoal: input.moqGoal,
       collectEmail: input.collectEmail,
+      messageFieldEnabled: input.messageFieldEnabled ?? false,
+      messagePlaceholder:
+        input.messagePlaceholder || "Any color, fit, or fabric suggestions?",
       sizesJson: JSON.stringify(input.sizes),
       colorsJson: JSON.stringify(input.colors),
     },
@@ -231,6 +242,8 @@ export async function updateCampaign(
     startDate?: string;
     endDate?: string;
     collectEmail?: boolean;
+    messageFieldEnabled?: boolean;
+    messagePlaceholder?: string;
   }
 ): Promise<CampaignRecord | undefined> {
   const updated = await prisma.campaign.update({
