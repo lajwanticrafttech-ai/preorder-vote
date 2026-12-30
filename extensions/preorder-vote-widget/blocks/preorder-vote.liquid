@@ -22,7 +22,7 @@
     const root = document.getElementById("preorder-vote-root-{{ block.id }}");
     if (!root) return;
 
-    const appUrl = (root.dataset.appUrl || "").replace(/\/$/, "");
+    const appUrl = (root.dataset.appUrl || "https://preorder-vote.vercel.app").replace(/\/$/, "");
     const productId = root.dataset.productId || "default";
     const handle = root.dataset.productHandle || "default-product";
     const productTitle = root.dataset.productTitle || "This Drop";
