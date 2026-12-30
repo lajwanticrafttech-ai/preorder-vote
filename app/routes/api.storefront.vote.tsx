@@ -27,6 +27,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       );
     }
 
+    const email = (body.email || "").trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return json(
+        { ok: false, error: "Valid email is required to vote." },
+        { status: 400, headers: CORS_HEADERS }
+      );
+    }
+
     const result = await submitStorefrontVote({
       campaignId: body.campaignId,
       size: body.size,
