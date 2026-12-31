@@ -34,6 +34,7 @@ export default function TemplatesGalleryPage() {
 
   const [filter, setFilter] = useState<FilterOption>("all");
   const [planFilter, setPlanFilter] = useState<"all" | PlanTier>("all");
+  const [sortBy, setSortBy] = useState<"popular" | "name" | "plan">("popular");
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [lockedTemplate, setLockedTemplate] = useState<TemplateConfig | null>(
@@ -55,7 +56,7 @@ export default function TemplatesGalleryPage() {
   }, []);
 
   const filteredTemplates = useMemo(() => {
-    return TEMPLATES_REGISTRY.filter((t) => {
+    const list = TEMPLATES_REGISTRY.filter((t) => {
       if (filter !== "all" && t.category !== filter) return false;
       if (planFilter !== "all" && t.requiredPlan !== planFilter) return false;
       if (searchQuery.trim()) {
@@ -68,7 +69,17 @@ export default function TemplatesGalleryPage() {
       }
       return true;
     });
-  }, [filter, planFilter, searchQuery]);
+    if (sortBy === "name") {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name));
+    }
+    if (sortBy === "plan") {
+      const order: Record<PlanTier, number> = { free: 0, growth: 1, pro: 2 };
+      return [...list].sort(
+        (a, b) => order[a.requiredPlan] - order[b.requiredPlan]
+      );
+    }
+    return list;
+  }, [filter, planFilter, searchQuery, sortBy]);
 
   const filterTabs: { label: string; value: FilterOption }[] = [
     { label: `All Templates (${counts.all})`, value: "all" },
@@ -81,39 +92,91 @@ export default function TemplatesGalleryPage() {
   ];
 
   return (
-    <Page
-      fullWidth
-      primaryAction={{
-        content: `Plan: ${PLAN_LABELS[activePlan]}`,
-        onAction: () => navigate("/app/pricing"),
-      }}
-    >
+    <Page fullWidth>
       <Layout>
         <Layout.Section>
           <div style={{ marginBottom: "16px" }}>
             <div
               style={{
                 display: "flex",
+                justifyContent: "space-between",
                 alignItems: "center",
-                gap: "8px",
+                flexWrap: "wrap",
+                gap: "12px",
                 marginBottom: "8px",
               }}
             >
-              <span style={{ fontSize: "13px", color: "#6D7175" }}>
-                Preorder Vote / Templates
-              </span>
-              <span
+              <div
                 style={{
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                  backgroundColor: "#E4E5E7",
-                  color: "#202223",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "8px",
                 }}
               >
-                {TEMPLATES_REGISTRY.length} templates
-              </span>
+                <span style={{ fontSize: "13px", color: "#6D7175" }}>
+                  Apps / preorder vote / Templates
+                </span>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 600,
+                    padding: "2px 8px",
+                    borderRadius: "999px",
+                    backgroundColor: "#E4E5E7",
+                    color: "#202223",
+                  }}
+                >
+                  {TEMPLATES_REGISTRY.length} templates
+                </span>
+              </div>
+
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => navigate("/app/pricing")}
+                  style={{
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    padding: "4px 10px",
+                    borderRadius: "999px",
+                    backgroundColor: "#E3F5EC",
+                    color: "#0F6B3C",
+                    border: "1px solid #B7E4CC",
+                    cursor: "pointer",
+                  }}
+                >
+                  Plan: {PLAN_LABELS[activePlan]}
+                </button>
+                <a
+                  href="/app/campaigns"
+                  style={{
+                    fontSize: "13px",
+                    color: "#4B5563",
+                    textDecoration: "none",
+                    fontWeight: 500,
+                  }}
+                >
+                  Documentation
+                </a>
+                <a
+                  href="/app/pricing"
+                  style={{
+                    fontSize: "13px",
+                    color: "#4B5563",
+                    textDecoration: "none",
+                    fontWeight: 500,
+                  }}
+                >
+                  Need custom design?
+                </a>
+              </div>
             </div>
 
             <h1
@@ -129,7 +192,7 @@ export default function TemplatesGalleryPage() {
             </h1>
             <p style={{ fontSize: "14px", color: "#6D7175", margin: 0 }}>
               Deploy interactive pre-order voting widgets to test demand,
-              collect emails, and take deposits on product pages.
+              collect emails, and take deposits directly on your product pages.
             </p>
           </div>
 
@@ -204,15 +267,67 @@ export default function TemplatesGalleryPage() {
                 />
               </div>
 
-              <Button
-                size="slim"
-                variant="secondary"
-                onClick={() =>
-                  setViewMode(viewMode === "grid" ? "list" : "grid")
-                }
+              <div style={{ width: "150px" }}>
+                <Select
+                  label="Sort by"
+                  labelHidden
+                  options={[
+                    { label: "Sort by: Popular", value: "popular" },
+                    { label: "Sort by: Name", value: "name" },
+                    { label: "Sort by: Plan", value: "plan" },
+                  ]}
+                  value={sortBy}
+                  onChange={(v) =>
+                    setSortBy(v as "popular" | "name" | "plan")
+                  }
+                />
+              </div>
+
+              <div
+                style={{
+                  display: "inline-flex",
+                  border: "1px solid #E1E3E5",
+                  borderRadius: "6px",
+                  overflow: "hidden",
+                  backgroundColor: "#FFFFFF",
+                }}
               >
-                {viewMode === "grid" ? "Grid" : "List"}
-              </Button>
+                <button
+                  type="button"
+                  title="Grid view"
+                  onClick={() => setViewMode("grid")}
+                  style={{
+                    padding: "6px 10px",
+                    border: "none",
+                    cursor: "pointer",
+                    backgroundColor:
+                      viewMode === "grid" ? "#202223" : "#FFFFFF",
+                    color: viewMode === "grid" ? "#FFFFFF" : "#6D7175",
+                    fontSize: "13px",
+                    lineHeight: 1,
+                  }}
+                >
+                  ⊞
+                </button>
+                <button
+                  type="button"
+                  title="List view"
+                  onClick={() => setViewMode("list")}
+                  style={{
+                    padding: "6px 10px",
+                    border: "none",
+                    borderLeft: "1px solid #E1E3E5",
+                    cursor: "pointer",
+                    backgroundColor:
+                      viewMode === "list" ? "#202223" : "#FFFFFF",
+                    color: viewMode === "list" ? "#FFFFFF" : "#6D7175",
+                    fontSize: "13px",
+                    lineHeight: 1,
+                  }}
+                >
+                  ☰
+                </button>
+              </div>
             </div>
           </div>
         </Layout.Section>
