@@ -37,7 +37,7 @@ export const links: LinksFunction = () => [
 ];
 
 export default function App() {
-  const { apiKey, hasShop } = useLoaderData<typeof loader>();
+  const { apiKey } = useLoaderData<typeof loader>();
 
   return (
     <html lang="en">
@@ -45,9 +45,7 @@ export default function App() {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <meta name="shopify-api-key" content={apiKey} />
-        {hasShop && (
-          <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" />
-        )}
+        <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js" />
         <script src="https://cdn.shopify.com/shopifycloud/polaris.js" />
         <Meta />
         <Links />
