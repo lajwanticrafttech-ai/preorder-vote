@@ -71,7 +71,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export default function Index() {
   const actionData = useActionData<typeof action>();
-  const [shop, setShop] = useState("preorder-vote.myshopify.com");
+  const [shop, setShop] = useState("");
 
   return (
     <main
