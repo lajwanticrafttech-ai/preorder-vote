@@ -15,18 +15,24 @@ import enTranslations from "@shopify/polaris/locales/en.json";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
-  const shop = String(formData.get("shop") || "").trim();
+  const rawShop = String(formData.get("shop") || "").trim().toLowerCase();
+  const cleaned = rawShop.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
-  if (!shop) {
+  if (!cleaned) {
     return json(
       { error: "Please enter your Shopify store domain (e.g. your-store.myshopify.com)." },
       { status: 400 }
     );
   }
 
-  return redirect("/app/templates", {
+  const normalizedShop = cleaned.includes(".")
+    ? cleaned
+    : `${cleaned}.myshopify.com`;
+  const storeHandle = normalizedShop.replace(/\.myshopify\.com$/i, "");
+
+  return redirect(`https://admin.shopify.com/store/${storeHandle}/apps/preorder-vote`, {
     headers: {
-      "Set-Cookie": `pv_session=${encodeURIComponent(shop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+      "Set-Cookie": `pv_session=${encodeURIComponent(normalizedShop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
     },
   });
 };
