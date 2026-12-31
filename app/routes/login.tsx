@@ -29,12 +29,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     ? cleaned
     : `${cleaned}.myshopify.com`;
   const storeHandle = normalizedShop.replace(/\.myshopify\.com$/i, "");
+  const apiKey =
+    process.env.SHOPIFY_API_KEY || "57d62966a240cef5174f6a276fe20dd7";
 
-  return redirect(`https://admin.shopify.com/store/${storeHandle}/apps/preorder-vote`, {
-    headers: {
-      "Set-Cookie": `pv_session=${encodeURIComponent(normalizedShop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
-    },
-  });
+  return redirect(
+    `https://admin.shopify.com/store/${storeHandle}/oauth/install?client_id=${apiKey}`,
+    {
+      headers: {
+        "Set-Cookie": `pv_session=${encodeURIComponent(normalizedShop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
+      },
+    }
+  );
 };
 
 export default function LoginPage() {

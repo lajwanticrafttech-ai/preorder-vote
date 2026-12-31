@@ -54,13 +54,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const storeHandle = normalizedShop.replace(/\.myshopify\.com$/i, "");
+  const apiKey =
+    process.env.SHOPIFY_API_KEY || "57d62966a240cef5174f6a276fe20dd7";
   const isHttps =
     request.headers.get("x-forwarded-proto") === "https" ||
     request.url.startsWith("https://");
   const secureAttr = isHttps ? "; Secure" : "";
 
   return redirect(
-    `https://admin.shopify.com/store/${storeHandle}/apps/preorder-vote`,
+    `https://admin.shopify.com/store/${storeHandle}/oauth/install?client_id=${apiKey}`,
     {
       headers: {
         "Set-Cookie": `pv_session=${encodeURIComponent(normalizedShop)}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=86400`,
