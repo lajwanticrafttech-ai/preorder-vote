@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import {
   json,
   redirect,
@@ -9,7 +9,8 @@ import { Form, useActionData } from "@remix-run/react";
 
 export const loader = ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
-  const isEmbedded = url.searchParams.has("shop") || url.searchParams.has("host");
+  const isEmbedded =
+    url.searchParams.has("shop") || url.searchParams.has("host");
 
   if (isEmbedded) {
     return redirect("/app/templates");
@@ -20,20 +21,52 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const formData = await request.formData();
-  const shop = String(formData.get("shop") || "").trim();
+  const rawShop = String(formData.get("shop") || "")
+    .trim()
+    .toLowerCase();
+  const cleaned = rawShop.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
-  if (!shop) {
+  if (!cleaned) {
     return json(
-      { error: "Please enter your shop domain (e.g. my-shop-domain.myshopify.com)." },
+      {
+        error:
+          "Please enter your shop domain (e.g. my-shop-domain.myshopify.com).",
+      },
       { status: 400 }
     );
   }
 
-  return redirect("/app/templates", {
-    headers: {
-      "Set-Cookie": `pv_session=${encodeURIComponent(shop)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`,
-    },
-  });
+  const normalizedShop = cleaned.includes(".")
+    ? cleaned
+    : `${cleaned}.myshopify.com`;
+
+  const isValidShop = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i.test(
+    normalizedShop
+  );
+  if (!isValidShop) {
+    return json(
+      {
+        error:
+          "Enter a valid Shopify domain like my-shop-domain.myshopify.com.",
+      },
+      { status: 400 }
+    );
+  }
+
+  const storeHandle = normalizedShop.replace(/\.myshopify\.com$/i, "");
+  const isHttps =
+    request.headers.get("x-forwarded-proto") === "https" ||
+    request.url.startsWith("https://");
+  const secureAttr = isHttps ? "; Secure" : "";
+
+  return redirect(
+    `https://admin.shopify.com/store/${storeHandle}/apps/preorder-vote`,
+    {
+      headers: {
+        "Set-Cookie": `pv_session=${encodeURIComponent(normalizedShop)}; Path=/; HttpOnly; SameSite=Lax${secureAttr}; Max-Age=86400`,
+      },
+    }
+  );
 };
 
 export default function Index() {
@@ -70,7 +103,12 @@ export default function Index() {
         <Form method="post">
           <label
             htmlFor="shop"
-            style={{ display: "block", fontSize: "13px", fontWeight: 600, marginBottom: "6px" }}
+            style={{
+              display: "block",
+              fontSize: "13px",
+              fontWeight: 600,
+              marginBottom: "6px",
+            }}
           >
             Shop domain
           </label>
