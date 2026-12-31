@@ -10,7 +10,9 @@ import { Form, useActionData } from "@remix-run/react";
 export const loader = ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const isEmbedded =
-    url.searchParams.has("shop") || url.searchParams.has("host");
+    url.searchParams.has("shop") ||
+    url.searchParams.has("host") ||
+    url.searchParams.has("id_token");
 
   if (isEmbedded) {
     return redirect("/app/templates");
@@ -77,11 +79,11 @@ export default function Index() {
   const [btnHover, setBtnHover] = useState(false);
 
   const featureChips = [
-    "Vote on Drops",
-    "Live Progress",
-    "Preorder Unlocks",
-    "Waitlists",
-    "Variant Demand",
+    { label: "Vote on Drops", dot: "#10b981" },
+    { label: "Live Progress", dot: "#34d399" },
+    { label: "Preorder Unlocks", dot: "#10b981" },
+    { label: "Waitlists", dot: "#2dd4bf" },
+    { label: "Variant Demand", dot: "#34d399" },
   ];
 
   const stats = [
@@ -100,8 +102,11 @@ export default function Index() {
     <div
       style={{
         minHeight: "100vh",
-        backgroundColor: "#1c1614",
-        color: "#faf5f0",
+        backgroundColor: "#0a100c",
+        backgroundImage:
+          "linear-gradient(to right, rgba(35, 53, 41, 0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(35, 53, 41, 0.25) 1px, transparent 1px)",
+        backgroundSize: "48px 48px",
+        color: "#ffffff",
         fontFamily:
           'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         display: "flex",
@@ -136,8 +141,9 @@ export default function Index() {
       {/* Top Bar */}
       <header
         style={{
-          borderBottom: "1px solid #443732",
+          borderBottom: "1px solid #233529",
           padding: "16px 24px",
+          backgroundColor: "rgba(10, 16, 12, 0.85)",
         }}
       >
         <div
@@ -154,33 +160,43 @@ export default function Index() {
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <div
               style={{
-                width: "34px",
-                height: "34px",
-                borderRadius: "8px",
-                backgroundColor: "#28201d",
-                border: "1px solid #443732",
+                width: "36px",
+                height: "36px",
+                borderRadius: "9px",
+                backgroundColor: "#121d17",
+                border: "1px solid #233529",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: "#c2593f",
-                fontWeight: 700,
-                fontSize: "15px",
+                color: "#10b981",
               }}
             >
-              PV
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M9 12l2 2 4-4" />
+                <rect x="4" y="4" width="16" height="16" rx="3" />
+              </svg>
             </div>
             <div>
               <div
                 style={{
                   fontSize: "15px",
-                  fontWeight: 600,
-                  color: "#faf5f0",
+                  fontWeight: 700,
+                  color: "#ffffff",
                   lineHeight: 1.2,
                 }}
               >
                 Preorder Vote
               </div>
-              <div style={{ fontSize: "12px", color: "#c8bdb6" }}>
+              <div style={{ fontSize: "12px", color: "#94a89c" }}>
                 Drop Demand &amp; Waitlists
               </div>
             </div>
@@ -193,10 +209,10 @@ export default function Index() {
               gap: "8px",
               padding: "6px 12px",
               borderRadius: "999px",
-              backgroundColor: "#28201d",
-              border: "1px solid #443732",
+              backgroundColor: "#121d17",
+              border: "1px solid #233529",
               fontSize: "12px",
-              color: "#c8bdb6",
+              color: "#94a89c",
               fontWeight: 500,
             }}
           >
@@ -205,7 +221,7 @@ export default function Index() {
                 width: "7px",
                 height: "7px",
                 borderRadius: "999px",
-                backgroundColor: "#c2593f",
+                backgroundColor: "#10b981",
               }}
             />
             Shopify Embedded App
@@ -239,26 +255,25 @@ export default function Index() {
                 gap: "8px",
                 padding: "6px 12px",
                 borderRadius: "999px",
-                backgroundColor: "#28201d",
-                border: "1px solid #443732",
-                color: "#c8bdb6",
+                backgroundColor: "#0c2418",
+                border: "1px solid #233529",
+                color: "#34d399",
                 fontSize: "12px",
-                fontWeight: 500,
+                fontWeight: 600,
                 marginBottom: "22px",
               }}
             >
-              <span style={{ color: "#c2593f", fontWeight: 700 }}>+</span>
+              <span>+</span>
               Launch Community-Voted Drops on Your Store
             </div>
 
             <h1
               style={{
-                fontFamily: 'Georgia, "Times New Roman", serif',
-                fontSize: "clamp(34px, 4.4vw, 52px)",
-                fontWeight: 400,
+                fontSize: "clamp(34px, 4.4vw, 50px)",
+                fontWeight: 700,
                 lineHeight: 1.12,
-                letterSpacing: "-0.02em",
-                color: "#faf5f0",
+                letterSpacing: "-0.025em",
+                color: "#ffffff",
                 margin: "0 0 20px 0",
               }}
             >
@@ -269,7 +284,7 @@ export default function Index() {
               style={{
                 fontSize: "16px",
                 lineHeight: 1.65,
-                color: "#c8bdb6",
+                color: "#94a89c",
                 margin: "0 0 26px 0",
                 maxWidth: "560px",
               }}
@@ -279,7 +294,7 @@ export default function Index() {
               the power to decide what gets made, directly inside Shopify.
             </p>
 
-            {/* Compact Feature Chips */}
+            {/* Tag Chips Row */}
             <div
               style={{
                 display: "flex",
@@ -290,27 +305,38 @@ export default function Index() {
             >
               {featureChips.map((chip) => (
                 <span
-                  key={chip}
+                  key={chip.label}
                   style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "7px",
                     padding: "6px 12px",
                     borderRadius: "999px",
-                    backgroundColor: "#28201d",
-                    border: "1px solid #443732",
-                    color: "#faf5f0",
+                    backgroundColor: "#0c2418",
+                    border: "1px solid #233529",
+                    color: "#ffffff",
                     fontSize: "12px",
                     fontWeight: 500,
                   }}
                 >
-                  {chip}
+                  <span
+                    style={{
+                      width: "6px",
+                      height: "6px",
+                      borderRadius: "999px",
+                      backgroundColor: chip.dot,
+                    }}
+                  />
+                  {chip.label}
                 </span>
               ))}
             </div>
 
-            {/* 3-Column Bottom Stats Row */}
+            {/* 3-Column Stats Row */}
             <div
               className="pv-stats"
               style={{
-                borderTop: "1px solid #443732",
+                borderTop: "1px solid #233529",
                 paddingTop: "24px",
               }}
             >
@@ -318,15 +344,15 @@ export default function Index() {
                 <div key={item.top}>
                   <div
                     style={{
-                      fontFamily: 'Georgia, "Times New Roman", serif',
                       fontSize: "20px",
-                      color: "#faf5f0",
+                      fontWeight: 700,
+                      color: "#ffffff",
                       marginBottom: "4px",
                     }}
                   >
                     {item.top}
                   </div>
-                  <div style={{ fontSize: "13px", color: "#c8bdb6" }}>
+                  <div style={{ fontSize: "13px", color: "#94a89c" }}>
                     {item.bottom}
                   </div>
                 </div>
@@ -334,15 +360,38 @@ export default function Index() {
             </div>
           </div>
 
-          {/* Right Column: Elevated Card */}
+          {/* Right Column: Dark Container Card */}
           <div
             style={{
-              backgroundColor: "#28201d",
-              border: "1px solid #443732",
+              position: "relative",
+              overflow: "hidden",
+              backgroundColor: "#121d17",
+              border: "1px solid #233529",
               borderRadius: "12px",
               padding: "32px",
             }}
           >
+            {/* Subtle 4-point star accent in bottom right */}
+            <svg
+              width="72"
+              height="72"
+              viewBox="0 0 24 24"
+              fill="none"
+              style={{
+                position: "absolute",
+                right: "-10px",
+                bottom: "-10px",
+                color: "#233529",
+                opacity: 0.45,
+                pointerEvents: "none",
+              }}
+            >
+              <path
+                d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8L12 2Z"
+                fill="currentColor"
+              />
+            </svg>
+
             <div
               style={{
                 display: "flex",
@@ -357,13 +406,13 @@ export default function Index() {
                   width: "44px",
                   height: "44px",
                   borderRadius: "10px",
-                  backgroundColor: "#1c1614",
-                  border: "1px solid #443732",
+                  backgroundColor: "#0c2418",
+                  border: "1px solid #233529",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   marginBottom: "14px",
-                  color: "#c2593f",
+                  color: "#10b981",
                 }}
               >
                 <svg
@@ -372,20 +421,20 @@ export default function Index() {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 >
                   <path d="M9 12l2 2 4-4" />
-                  <path d="M5 7c0-1.1.9-2 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7z" />
+                  <rect x="4" y="4" width="16" height="16" rx="3" />
                 </svg>
               </div>
               <h2
                 style={{
                   margin: "0 0 6px 0",
                   fontSize: "20px",
-                  fontWeight: 600,
-                  color: "#faf5f0",
+                  fontWeight: 700,
+                  color: "#ffffff",
                 }}
               >
                 Open in Shopify Admin
@@ -395,7 +444,7 @@ export default function Index() {
                   margin: 0,
                   fontSize: "13px",
                   lineHeight: 1.5,
-                  color: "#c8bdb6",
+                  color: "#94a89c",
                   maxWidth: "320px",
                 }}
               >
@@ -411,36 +460,64 @@ export default function Index() {
                   display: "block",
                   fontSize: "13px",
                   fontWeight: 500,
-                  color: "#faf5f0",
+                  color: "#ffffff",
                   marginBottom: "8px",
                 }}
               >
                 Shop domain
               </label>
-              <input
-                id="shop"
-                name="shop"
-                type="text"
-                value={shop}
-                onChange={(e) => setShop(e.target.value)}
-                placeholder="your-store.myshopify.com"
-                style={{
-                  width: "100%",
-                  padding: "11px 14px",
-                  border: "1px solid #443732",
-                  borderRadius: "8px",
-                  backgroundColor: "#1c1614",
-                  color: "#faf5f0",
-                  fontSize: "14px",
-                  marginBottom: "6px",
-                  boxSizing: "border-box",
-                  outline: "none",
-                }}
-              />
+              <div style={{ position: "relative", marginBottom: "6px" }}>
+                <span
+                  style={{
+                    position: "absolute",
+                    left: "12px",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                    color: "#94a89c",
+                    display: "flex",
+                    alignItems: "center",
+                    pointerEvents: "none",
+                  }}
+                >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 9l1-5h16l1 5" />
+                    <path d="M4 9v11h16V9" />
+                    <path d="M9 20v-6h6v6" />
+                  </svg>
+                </span>
+                <input
+                  id="shop"
+                  name="shop"
+                  type="text"
+                  value={shop}
+                  onChange={(e) => setShop(e.target.value)}
+                  placeholder="your-store.myshopify.com"
+                  style={{
+                    width: "100%",
+                    padding: "11px 14px 11px 38px",
+                    border: "1px solid #233529",
+                    borderRadius: "8px",
+                    backgroundColor: "#0a100c",
+                    color: "#ffffff",
+                    fontSize: "14px",
+                    boxSizing: "border-box",
+                    outline: "none",
+                  }}
+                />
+              </div>
               <div
                 style={{
                   fontSize: "12px",
-                  color: "#c8bdb6",
+                  color: "#94a89c",
                   marginBottom: "16px",
                 }}
               >
@@ -456,15 +533,15 @@ export default function Index() {
                   padding: "12px 16px",
                   border: "none",
                   borderRadius: "8px",
-                  backgroundColor: btnHover ? "#b04d35" : "#c2593f",
-                  color: "#faf5f0",
+                  backgroundColor: btnHover ? "#047857" : "#059669",
+                  color: "#ffffff",
                   fontSize: "14px",
                   fontWeight: 600,
                   cursor: "pointer",
                   transition: "background-color 150ms ease",
                 }}
               >
-                Open in Shopify Admin -&gt;
+                Open in Shopify Admin →
               </button>
             </Form>
 
@@ -483,12 +560,14 @@ export default function Index() {
 
             <div
               style={{
-                borderTop: "1px solid #443732",
+                borderTop: "1px solid #233529",
                 marginTop: "22px",
                 paddingTop: "18px",
                 display: "flex",
                 flexDirection: "column",
                 gap: "10px",
+                position: "relative",
+                zIndex: 1,
               }}
             >
               {checkmarks.map((text) => (
@@ -499,10 +578,10 @@ export default function Index() {
                     alignItems: "center",
                     gap: "10px",
                     fontSize: "13px",
-                    color: "#c8bdb6",
+                    color: "#94a89c",
                   }}
                 >
-                  <span style={{ color: "#c2593f", fontWeight: 700 }}>✓</span>
+                  <span style={{ color: "#10b981", fontWeight: 700 }}>✓</span>
                   <span>{text}</span>
                 </div>
               ))}
