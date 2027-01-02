@@ -45,14 +45,21 @@ export const loader = async ({ request }: { request: Request }) => {
       "";
   }
 
+  const isEmbedded =
+    url.pathname.startsWith("/app") ||
+    url.searchParams.has("shop") ||
+    url.searchParams.has("host") ||
+    url.searchParams.has("id_token");
+
   return json({
     apiKey: process.env.SHOPIFY_API_KEY || "57d62966a240cef5174f6a276fe20dd7",
     shop,
+    isEmbedded,
   });
 };
 
 export default function App() {
-  const { apiKey, shop } = useLoaderData<typeof loader>();
+  const { apiKey, shop, isEmbedded } = useLoaderData<typeof loader>();
 
   return (
     <html lang="en">
@@ -60,10 +67,12 @@ export default function App() {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <meta name="shopify-api-key" content={apiKey} />
-        <script
-          src="https://cdn.shopify.com/shopifycloud/app-bridge.js"
-          data-shop={shop || undefined}
-        ></script>
+        {isEmbedded && (
+          <script
+            src="https://cdn.shopify.com/shopifycloud/app-bridge.js"
+            data-shop={shop || undefined}
+          ></script>
+        )}
         <script src="https://cdn.shopify.com/shopifycloud/polaris.js"></script>
         <Meta />
         <Links />
