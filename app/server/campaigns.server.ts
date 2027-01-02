@@ -302,8 +302,13 @@ export async function updateCampaign(
   return mapCampaignToRecord(updated, updated.votes);
 }
 
-export async function deleteCampaign(id: string): Promise<void> {
-  await prisma.campaign.delete({ where: { id } });
+export async function deleteCampaign(id: string): Promise<boolean> {
+  if (!id) return false;
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.vote.deleteMany({ where: { campaignId: id } });
+    return tx.campaign.deleteMany({ where: { id } });
+  });
+  return result.count > 0;
 }
 
 export async function duplicateCampaign(
@@ -338,12 +343,30 @@ export async function updateCampaignLifecycle(
     Pick<CampaignRecord, "status" | "isPublished" | "manufacturingDecision">
   >
 ): Promise<CampaignRecord | undefined> {
-  const updated = await prisma.campaign.update({
-    where: { id },
-    data: updates,
-    include: { votes: { select: { selectedSize: true, selectedColor: true } } },
-  });
-  return mapCampaignToRecord(updated, updated.votes);
+  if (!id) return undefined;
+  try {
+    const result = await prisma.campaign.updateMany({
+      where: { id },
+      data: updates,
+    });
+    if (result.count === 0) return undefined;
+
+    const updated = await prisma.campaign.findUnique({
+      where: { id },
+      include: { votes: { select: { selectedSize: true, selectedColor: true } } },
+    });
+    return updated ? mapCampaignToRecord(updated, updated.votes) : undefined;
+  } catch (err: unknown) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2025"
+    ) {
+      return undefined;
+    }
+    throw err;
+  }
 }
 
 export async function submitStorefrontVote(params: {

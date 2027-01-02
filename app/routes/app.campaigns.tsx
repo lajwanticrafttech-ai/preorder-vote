@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 import { json, type ActionFunctionArgs } from "@remix-run/node";
-import { useLoaderData, useNavigate, useSubmit } from "@remix-run/react";
+import {
+  useLoaderData,
+  useNavigate,
+  useNavigation,
+  useSubmit,
+} from "@remix-run/react";
 import {
   Page,
   Layout,
@@ -84,32 +89,50 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "toggle-publish") {
-    const id = String(formData.get("id"));
+    const id = String(formData.get("id") || "");
     const publish = formData.get("publish") === "true";
-    await updateCampaignLifecycle(id, {
+    const updated = await updateCampaignLifecycle(id, {
       isPublished: publish,
       status: publish ? "Voting Live" : "Draft",
     });
+    if (!updated) {
+      return json(
+        { ok: false, error: "Campaign not found or already deleted." },
+        { status: 404 }
+      );
+    }
     return json({ ok: true });
   }
 
   if (intent === "lifecycle") {
-    const id = String(formData.get("id"));
+    const id = String(formData.get("id") || "");
     const status = formData.get("status") as CampaignStatus | null;
     const manufacturingDecision = formData.get(
       "manufacturingDecision"
     ) as ManufacturingDecision | null;
 
-    await updateCampaignLifecycle(id, {
+    const updated = await updateCampaignLifecycle(id, {
       ...(status ? { status } : {}),
       ...(manufacturingDecision ? { manufacturingDecision } : {}),
     });
+    if (!updated) {
+      return json(
+        { ok: false, error: "Campaign not found or already deleted." },
+        { status: 404 }
+      );
+    }
     return json({ ok: true });
   }
 
   if (intent === "delete") {
-    const id = String(formData.get("id"));
-    await deleteCampaign(id);
+    const id = String(formData.get("id") || "");
+    const deleted = await deleteCampaign(id);
+    if (!deleted) {
+      return json(
+        { ok: false, error: "Campaign not found or already deleted." },
+        { status: 404 }
+      );
+    }
     return json({ ok: true });
   }
 
@@ -125,7 +148,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export default function CampaignsPage() {
   const { campaigns, suggestions } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const navigation = useNavigation();
   const submit = useSubmit();
+  const isSubmitting = navigation.state !== "idle";
   const { activePlan } = useMockPlan();
 
   const [selectedCampaign, setSelectedCampaign] =
@@ -354,7 +379,9 @@ export default function CampaignsPage() {
                         {camp.isPublished ? (
                           <Button
                             size="slim"
+                            disabled={isSubmitting}
                             onClick={() => {
+                              if (isSubmitting) return;
                               const fd = new FormData();
                               fd.append("intent", "toggle-publish");
                               fd.append("id", camp.id);
@@ -367,7 +394,9 @@ export default function CampaignsPage() {
                         ) : (
                           <button
                             type="button"
+                            disabled={isSubmitting}
                             onClick={() => {
+                              if (isSubmitting) return;
                               const fd = new FormData();
                               fd.append("intent", "toggle-publish");
                               fd.append("id", camp.id);
@@ -378,11 +407,13 @@ export default function CampaignsPage() {
                               padding: "5px 12px",
                               borderRadius: "8px",
                               border: "none",
-                              backgroundColor: "#16A34A",
+                              backgroundColor: isSubmitting
+                                ? "#86EFAC"
+                                : "#16A34A",
                               color: "#FFFFFF",
                               fontSize: "12px",
                               fontWeight: 600,
-                              cursor: "pointer",
+                              cursor: isSubmitting ? "not-allowed" : "pointer",
                             }}
                           >
                             Publish to Storefront
@@ -396,7 +427,9 @@ export default function CampaignsPage() {
                         </Button>
                         <Button
                           size="slim"
+                          disabled={isSubmitting}
                           onClick={() => {
+                            if (isSubmitting) return;
                             const fd = new FormData();
                             fd.append("intent", "duplicate");
                             fd.append("id", camp.id);
@@ -408,7 +441,9 @@ export default function CampaignsPage() {
                         <Button
                           size="slim"
                           tone="critical"
+                          disabled={isSubmitting}
                           onClick={() => {
+                            if (isSubmitting) return;
                             const fd = new FormData();
                             fd.append("intent", "delete");
                             fd.append("id", camp.id);
